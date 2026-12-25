@@ -1,0 +1,2396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CV GUNA ENERGY - Sistem Administrasi &amp; Inventory Sparepart Gudang</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS for Excel (.xlsx) Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #F4F9F4;
+            color: #111827;
+        }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #E8F3E8;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2E9E35;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #1B7A22;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row antialiased selection:bg-amber-300 selection:text-neutral-950">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ===================================================================== -->
+    <!-- ADMIN ACCESS GATE (PIN LOCK SCREEN)                                   -->
+    <!-- ===================================================================== -->
+    <div id="admin-login-screen" class="fixed inset-0 z-50 bg-[#0D2B10]/95 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl border-2 border-[#2E9E35]/30 shadow-2xl p-6 sm:p-8 space-y-6">
+            <div class="text-center space-y-2.5">
+                <div id="login-company-logo" class="w-20 h-20 mx-auto rounded-2xl bg-white border-2 border-[#2E9E35]/30 flex items-center justify-center shadow-lg shadow-[#2E9E35]/15 overflow-hidden p-1">
+                    <!-- Rendered dynamically by renderCompanyBranding() -->
+                </div>
+                <div>
+                    <h1 id="login-company-name" class="text-xl font-extrabold text-neutral-950 tracking-tight">CV GUNA ENERGY</h1>
+                    <p id="login-company-address" class="text-[11px] text-neutral-600 mt-0.5">Sistem Administrasi &amp; Inventory Sparepart Gudang</p>
+                    <p id="login-company-phone" class="text-[11px] font-bold text-[#238329] mt-0.5"></p>
+                </div>
+            </div>
+
+            <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+                <!-- Role Switcher: Inventory vs Admin -->
+                <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-[#F0F9F0] border border-[#2E9E35]/25">
+                    <button type="button" id="role-btn-inventory" onclick="selectLoginRole('inventory')" class="py-2.5 rounded-xl text-xs font-extrabold transition-all bg-[#2E9E35] text-white shadow-xs">
+                        Staf Inventory
+                    </button>
+                    <button type="button" id="role-btn-admin" onclick="selectLoginRole('admin')" class="py-2.5 rounded-xl text-xs font-bold text-neutral-600 hover:text-neutral-950 transition-all">
+                        Admin Penuh
+                    </button>
+                </div>
+
+                <div>
+                    <label for="admin-pin-input" id="login-pin-label" class="block text-[11px] font-extrabold uppercase tracking-wider text-neutral-700 mb-1.5">PIN Akses</label>
+                    <div class="relative">
+                        <input type="password" id="admin-pin-input" required placeholder="••••" maxlength="12" class="w-full px-4 py-3.5 rounded-2xl border-2 border-[#2E9E35]/40 text-center text-xl font-extrabold tracking-[0.35em] text-neutral-950 focus:outline-none focus:border-[#F59E0B]">
+                        <button type="button" onclick="togglePinVisibility('admin-pin-input')" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-800 p-1">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" id="login-submit-btn" class="w-full py-3.5 rounded-2xl bg-[#2E9E35] hover:bg-[#238329] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-[#2E9E35]/25 transition-all">
+                    <i data-lucide="unlock" class="w-4 h-4 text-amber-300"></i>
+                    <span>Masuk ke Ruang Inventory</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MOBILE HEADER                                                         -->
+    <!-- ===================================================================== -->
+    <header class="lg:hidden sticky top-0 z-30 bg-[#144718] text-white px-4 h-16 flex items-center justify-between border-b border-[#2E9E35]/40 shadow-md">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div id="mobile-brand-logo" class="w-9 h-9 rounded-xl bg-white flex items-center justify-center shadow-xs overflow-hidden shrink-0 p-0.5">
+            </div>
+            <div class="min-w-0">
+                <h1 id="mobile-brand-name" class="font-extrabold text-sm tracking-tight leading-none truncate">CV GUNA ENERGY</h1>
+                <p id="mobile-brand-phone" class="text-[10px] text-amber-300 font-semibold mt-0.5 truncate">Warehouse &amp; Admin ERP</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <span id="mobile-sync-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#0E3311] text-emerald-100 border border-[#2E9E35]/50 flex items-center gap-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal
+            </span>
+            <button type="button" onclick="toggleMobileSidebar()" class="p-2 rounded-xl bg-[#2E9E35] hover:bg-[#238329] text-amber-300">
+                <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- SIDEBAR NAVIGATION                                                    -->
+    <!-- ===================================================================== -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-[#144718] text-emerald-50 transform -translate-x-full lg:translate-x-0 lg:static lg:flex flex-col justify-between transition-transform duration-200 ease-in-out border-r border-[#2E9E35]/30 shrink-0">
+        <div class="p-5 space-y-6 overflow-y-auto">
+            <!-- Brand Header -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="sidebar-brand-logo" class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center shadow-lg shadow-black/20 overflow-hidden shrink-0 p-0.5">
+                    </div>
+                    <div class="min-w-0">
+                        <h2 id="sidebar-brand-name" class="font-extrabold text-sm text-white tracking-tight leading-tight truncate">CV GUNA ENERGY</h2>
+                        <p id="sidebar-brand-phone" class="text-[11px] font-semibold text-amber-300 truncate">Administrasi &amp; Gudang</p>
+                    </div>
+                </div>
+                <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-lg text-emerald-200 hover:text-white shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Real-Time Cloud Sync Status Card -->
+            <div class="p-3.5 rounded-2xl bg-[#0D3311]/90 border border-[#2E9E35]/40 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-200/80">Status Cloud</span>
+                    <span id="sidebar-sync-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Menghubungkan...
+                    </span>
+                </div>
+                <p id="sidebar-sync-desc" class="text-[11px] text-emerald-100/75 leading-snug">Sinkronisasi otomatis real-time aktif di semua perangkat.</p>
+                <div class="flex gap-1.5 pt-1">
+                    <button type="button" onclick="pushToCloud(true)" class="flex-1 py-1.5 px-2 rounded-xl bg-[#1E6824] hover:bg-[#2E9E35] text-[11px] font-bold text-white flex items-center justify-center gap-1 transition-all">
+                        <i data-lucide="cloud-upload" class="w-3 h-3 text-amber-300"></i>
+                        <span>Sinkronkan</span>
+                    </button>
+                    <button type="button" onclick="switchTab('spreadsheet')" class="py-1.5 px-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 text-[11px] font-bold transition-all">
+                        Info
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Menu -->
+            <nav class="space-y-1.5">
+                <button type="button" onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-extrabold bg-gradient-to-r from-amber-400 to-orange-500 text-neutral-950 shadow-md shadow-black/15 transition-all">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>Dashboard Ringkasan</span>
+                </button>
+                <button type="button" onclick="switchTab('inventory')" data-nav="inventory" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-semibold text-emerald-100 hover:bg-[#1E6824] hover:text-white transition-all">
+                    <i data-lucide="package" class="w-4 h-4"></i>
+                    <span>1. Inventory Sparepart</span>
+                </button>
+                <button type="button" onclick="switchTab('issuance')" data-nav="issuance" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-semibold text-emerald-100 hover:bg-[#1E6824] hover:text-white transition-all">
+                    <i data-lucide="clipboard-minus" class="w-4 h-4"></i>
+                    <span>2. Pengeluaran &amp; Pinjam</span>
+                </button>
+                <button type="button" onclick="switchTab('po')" data-nav="po" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-semibold text-emerald-100 hover:bg-[#1E6824] hover:text-white transition-all">
+                    <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                    <span>3. Purchase Order (PO)</span>
+                </button>
+                <button type="button" onclick="switchTab('employees')" data-nav="employees" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-semibold text-emerald-100 hover:bg-[#1E6824] hover:text-white transition-all">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    <span>4. Daftar Karyawan</span>
+                </button>
+                <button type="button" id="nav-btn-company" onclick="switchTab('company')" data-nav="company" class="nav-btn admin-only-nav w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-semibold text-emerald-100 hover:bg-[#1E6824] hover:text-white transition-all">
+                    <i data-lucide="building-2" class="w-4 h-4"></i>
+                    <span>Profil Perusahaan &amp; PIN</span>
+                </button>
+                <button type="button" id="nav-btn-spreadsheet" onclick="switchTab('spreadsheet')" data-nav="spreadsheet" class="nav-btn admin-only-nav w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-semibold text-emerald-100 hover:bg-[#1E6824] hover:text-white transition-all">
+                    <i data-lucide="sheet" class="w-4 h-4"></i>
+                    <span>Koneksi Spreadsheet</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Sidebar Bottom Actions -->
+        <div class="p-4 border-t border-[#2E9E35]/30 bg-[#0D3311]/70 space-y-2">
+            <div class="px-3 py-1.5 rounded-xl bg-[#0D3311] border border-[#2E9E35]/30 text-[10px] font-bold text-amber-300 text-center" id="sidebar-active-role-badge">
+                Akses: Admin Penuh
+            </div>
+            <button type="button" onclick="exportAllToExcel()" class="w-full py-2.5 px-3 rounded-xl bg-[#2E9E35] hover:bg-[#238329] text-white text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-xs">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-amber-300"></i>
+                <span>Export Laporan Excel (.xlsx)</span>
+            </button>
+            <button type="button" onclick="lockAdminSession()" class="w-full py-2 px-3 rounded-xl bg-[#19571E] hover:bg-neutral-900 text-emerald-100 hover:text-amber-300 text-xs font-bold flex items-center justify-center gap-2 transition-all">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                <span>Keluar / Kunci Sesi</span>
+            </button>
+            <p id="sidebar-footer-company" class="text-[10px] text-center text-emerald-200/60">&copy; 2026 CV GUNA ENERGY</p>
+        </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-neutral-950/60 z-30 hidden lg:hidden"></div>
+
+    <!-- ===================================================================== -->
+    <!-- MAIN WORKSPACE CONTENT                                                -->
+    <!-- ===================================================================== -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto w-full space-y-6 overflow-x-hidden">
+
+        <!-- ================================================================= -->
+        <!-- TAB 1: DASHBOARD RINGKASAN                                        -->
+        <!-- ================================================================= -->
+        <section id="tab-dashboard" class="tab-panel space-y-6">
+            <!-- Hero Header -->
+            <div class="bg-white p-6 rounded-3xl border border-[#2E9E35]/25 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-[#2E9E35] via-amber-400 to-orange-500"></div>
+                <div class="flex items-start gap-4">
+                    <div id="hero-company-logo" class="hidden sm:flex w-16 h-16 rounded-2xl bg-white border border-[#2E9E35]/30 items-center justify-center shadow-sm overflow-hidden shrink-0 p-1">
+                    </div>
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F0F9F0] border border-[#2E9E35]/30 text-[#1C6B21] text-[11px] font-bold mb-1.5">
+                            <i data-lucide="building-2" class="w-3.5 h-3.5 text-[#2E9E35]"></i>
+                            <span id="hero-company-phone-badge">Sistem Administrasi Operasional &amp; Logistik Gudang</span>
+                        </div>
+                        <h1 id="hero-company-title" class="text-2xl sm:text-3xl font-extrabold text-neutral-950 tracking-tight">Dashboard CV GUNA ENERGY</h1>
+                        <p id="hero-company-address" class="text-xs sm:text-sm text-neutral-600 mt-1">Pemantauan otomatis stok sparepart, pengeluaran/peminjaman karyawan, dan sinkronisasi spreadsheet.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2.5 shrink-0">
+                    <button type="button" onclick="openRestockModal()" class="px-4 py-2.5 rounded-2xl bg-[#2E9E35] hover:bg-[#238329] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all">
+                        <i data-lucide="package-plus" class="w-4 h-4 text-amber-300"></i>
+                        <span>+ Barang Masuk</span>
+                    </button>
+                    <button type="button" onclick="switchTab('issuance'); openIssuanceModal()" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-neutral-950 text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all">
+                        <i data-lucide="clipboard-minus" class="w-4 h-4"></i>
+                        <span>+ Pengeluaran Barang</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-3xl border border-[#2E9E35]/20 shadow-2xs">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Total Nilai Persediaan</span>
+                        <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-total-value" class="text-xl sm:text-2xl font-extrabold text-neutral-950">Rp 0</p>
+                    <p id="kpi-total-sku" class="text-[11px] text-[#238329] font-semibold mt-1">0 jenis sparepart terdaftar</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-3xl border border-[#2E9E35]/20 shadow-2xs">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Peringatan Stok Kritis</span>
+                        <span class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-low-stock" class="text-xl sm:text-2xl font-extrabold text-rose-600">0 Item</p>
+                    <p class="text-[11px] text-neutral-500 mt-1">Stok akhir &le; stok minimum</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-3xl border border-[#2E9E35]/20 shadow-2xs">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Transaksi Keluar / Pinjam</span>
+                        <span class="w-9 h-9 rounded-xl bg-[#E8F7E9] text-[#238329] flex items-center justify-center"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-total-issuance" class="text-xl sm:text-2xl font-extrabold text-neutral-950">0 Transaksi</p>
+                    <p id="kpi-active-loans" class="text-[11px] text-amber-700 font-bold mt-1">0 barang sedang dipinjam</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-3xl border border-[#2E9E35]/20 shadow-2xs">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Karyawan Terdaftar</span>
+                        <span class="w-9 h-9 rounded-xl bg-neutral-900 text-amber-400 flex items-center justify-center"><i data-lucide="users" class="w-4 h-4"></i></span>
+                    </div>
+                    <p id="kpi-total-employees" class="text-xl sm:text-2xl font-extrabold text-neutral-950">0 Orang</p>
+                    <p class="text-[11px] text-neutral-500 mt-1">Personel operasional &amp; teknisi</p>
+                </div>
+            </div>
+
+            <!-- Dashboard Split Overview -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Critical Stock Watchlist -->
+                <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                                <i data-lucide="shield-alert" class="w-4 h-4 text-rose-600"></i>
+                                <span>Daftar Sparepart Perlu Restock</span>
+                            </h2>
+                            <p class="text-xs text-slate-500">Item dengan status Stok Menipis atau Habis</p>
+                        </div>
+                        <button type="button" onclick="switchTab('inventory')" class="text-xs font-bold text-amber-700 hover:underline">Lihat Gudang &rarr;</button>
+                    </div>
+                    <div id="dash-critical-list" class="space-y-2.5"></div>
+                </div>
+
+                <!-- Latest Issuance Log -->
+                <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                                <i data-lucide="history" class="w-4 h-4 text-blue-600"></i>
+                                <span>Pengeluaran / Peminjaman Terbaru</span>
+                            </h2>
+                            <p class="text-xs text-slate-500">Riwayat pengambilan barang oleh karyawan</p>
+                        </div>
+                        <button type="button" onclick="switchTab('issuance')" class="text-xs font-bold text-amber-700 hover:underline">Semua Log &rarr;</button>
+                    </div>
+                    <div id="dash-issuance-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 2: DAFTAR PERSEDIAAN BARANG / INVENTORY SPAREPART GUDANG      -->
+        <!-- ================================================================= -->
+        <section id="tab-inventory" class="tab-panel hidden space-y-5">
+            <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900">Inventory Sparepart Gudang</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Perhitungan <strong>Stok Akhir</strong>, <strong>Status Stok</strong>, dan <strong>Nilai Persediaan</strong> berjalan otomatis saat ada barang masuk/keluar.</p>
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                    <button type="button" onclick="openRestockModal()" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                        <i data-lucide="package-plus" class="w-4 h-4"></i>
+                        <span>Catat Barang Masuk</span>
+                    </button>
+                    <button type="button" onclick="openInventoryModal()" class="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                        <i data-lucide="plus" class="w-4 h-4 text-amber-400"></i>
+                        <span>Tambah Sparepart Baru</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search & Status Filter Bar -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
+                <div class="relative flex-1 w-full">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="inv-search" oninput="renderInventoryTable()" placeholder="Cari kode barang, nama sparepart, kategori, lokasi rak, atau supplier..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500">
+                </div>
+                <select id="inv-status-filter" onchange="renderInventoryTable()" class="w-full sm:w-48 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                    <option value="ALL">Semua Status Stok</option>
+                    <option value="Aman">Status: Aman</option>
+                    <option value="Menipis">Status: Menipis</option>
+                    <option value="Habis">Status: Habis</option>
+                </select>
+            </div>
+
+            <!-- Full 15-Column Responsive Inventory Table -->
+            <div class="bg-white rounded-3xl border border-[#2E9E35]/25 shadow-2xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-[#144718] text-white border-b border-[#2E9E35]/40">
+                                <th class="py-3.5 px-3.5 font-bold">Kode Barang</th>
+                                <th class="py-3.5 px-3.5 font-bold">Nama Sparepart</th>
+                                <th class="py-3.5 px-3.5 font-bold">Kategori</th>
+                                <th class="py-3.5 px-3.5 font-bold text-center">Satuan</th>
+                                <th class="py-3.5 px-3.5 font-bold text-right">Stok Min</th>
+                                <th class="py-3.5 px-3.5 font-bold text-right">Stok Awal</th>
+                                <th class="py-3.5 px-3.5 font-bold text-right text-emerald-300">Masuk (+)</th>
+                                <th class="py-3.5 px-3.5 font-bold text-right text-rose-300">Keluar (-)</th>
+                                <th class="py-3.5 px-3.5 font-extrabold text-right text-amber-300 bg-[#0E3311]">Stok Akhir</th>
+                                <th class="py-3.5 px-3.5 font-bold text-center">Status Stok</th>
+                                <th class="py-3.5 px-3.5 font-bold">Lokasi Rak</th>
+                                <th class="py-3.5 px-3.5 font-bold">Supplier</th>
+                                <th class="py-3.5 px-3.5 font-bold text-right">Harga Satuan</th>
+                                <th class="py-3.5 px-3.5 font-extrabold text-right text-amber-300">Nilai Persediaan</th>
+                                <th class="py-3.5 px-3.5 font-bold">Keterangan</th>
+                                <th class="py-3.5 px-3.5 font-bold text-center sticky right-0 bg-[#144718]">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-table-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 3: PERMINTAAN PENGELUARAN / PEMINJAMAN BARANG OLEH KARYAWAN   -->
+        <!-- ================================================================= -->
+        <section id="tab-issuance" class="tab-panel hidden space-y-5">
+            <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900">Permintaan Pengeluaran &amp; Peminjaman Barang</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Setiap pengajuan otomatis menambah <strong>Barang Keluar</strong>, mengurangi <strong>Stok Akhir</strong>, dan terkirim ke Google Spreadsheet.</p>
+                </div>
+                <button type="button" onclick="openIssuanceModal()" class="px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-2 shadow-sm shrink-0">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>Buat Permintaan Pengeluaran Barang</span>
+                </button>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
+                <div class="relative flex-1 w-full">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="iss-search" oninput="renderIssuanceTable()" placeholder="Cari nama penerima, deskripsi sparepart, atau keterangan pemakaian..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-amber-500">
+                </div>
+                <select id="iss-type-filter" onchange="renderIssuanceTable()" class="w-full sm:w-52 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                    <option value="ALL">Semua Jenis &amp; Status</option>
+                    <option value="Ambil Permanen">Ambil Permanen (Pemakaian)</option>
+                    <option value="Pinjam">Sedang Dipinjam</option>
+                    <option value="Dikembalikan">Pinjaman Dikembalikan</option>
+                </select>
+            </div>
+
+            <!-- Issuance Log Table -->
+            <div class="bg-white rounded-3xl border border-[#2E9E35]/25 shadow-2xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-[#144718] text-white border-b border-[#2E9E35]/40 whitespace-nowrap">
+                                <th class="py-3.5 px-4 font-bold">No. Bukti &amp; Tanggal</th>
+                                <th class="py-3.5 px-4 font-bold">Deskripsi Barang (Sparepart)</th>
+                                <th class="py-3.5 px-4 font-bold text-center">Jenis</th>
+                                <th class="py-3.5 px-4 font-bold text-right">Jumlah</th>
+                                <th class="py-3.5 px-4 font-bold">Nama Penerima (Karyawan)</th>
+                                <th class="py-3.5 px-4 font-bold">Keterangan Pemakaian</th>
+                                <th class="py-3.5 px-4 font-bold text-center">Status</th>
+                                <th class="py-3.5 px-4 font-bold text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="issuance-table-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 3B: PURCHASE ORDER (PO) - DROPDOWN & FILTER                   -->
+        <!-- ================================================================= -->
+        <section id="tab-po" class="tab-panel hidden space-y-5">
+            <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900">Purchase Order (PO) &amp; Pengadaan</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Kelola pemesanan barang lengkap dengan dropdown <strong>Status PO</strong>, <strong>Tujuan Kirim</strong>, dan <strong>Status Bayar</strong> yang tersambung ke sheet <code class="font-bold">Purchase_Order</code>.</p>
+                </div>
+                <button type="button" onclick="openPOModal()" class="px-5 py-3 rounded-2xl bg-[#1E3A8A] hover:bg-blue-900 text-white text-xs font-extrabold flex items-center gap-2 shadow-sm shrink-0">
+                    <i data-lucide="plus-circle" class="w-4 h-4 text-amber-300"></i>
+                    <span>Buat Purchase Order (PO) Baru</span>
+                </button>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center gap-3">
+                <div class="relative flex-1 w-full">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="po-search" oninput="renderPOTable()" placeholder="Cari No. PO, kode/nama sparepart, supplier, atau No. Invoice..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-blue-600">
+                </div>
+                <select id="po-dest-filter" onchange="renderPOTable()" class="w-full sm:w-44 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                    <option value="ALL">Semua Tujuan Kirim</option>
+                    <option value="CV Wonderex">CV Wonderex</option>
+                    <option value="Guna Energy">Guna Energy</option>
+                    <option value="Gudang Pusat">Gudang Pusat</option>
+                </select>
+                <select id="po-status-filter" onchange="renderPOTable()" class="w-full sm:w-48 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                    <option value="ALL">Semua Status PO</option>
+                    <option value="Menunggu Approval">Menunggu Approval</option>
+                    <option value="Sudah PO">Sudah PO</option>
+                    <option value="Dalam Pengiriman">Dalam Pengiriman</option>
+                    <option value="Datang Sebagian">Datang Sebagian</option>
+                    <option value="Selesai">Selesai</option>
+                    <option value="Dibatalkan">Dibatalkan</option>
+                </select>
+            </div>
+
+            <!-- PO Table (Header Biru Tua sesuai Spreadsheet) -->
+            <div class="bg-white rounded-3xl border border-blue-900/20 shadow-2xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-[#1E3A8A] text-white border-b border-blue-900">
+                                <th class="py-3.5 px-3.5 font-bold">No. PO</th>
+                                <th class="py-3.5 px-3.5 font-bold">Tgl PO</th>
+                                <th class="py-3.5 px-3.5 font-bold">Kode &amp; Nama Sparepart</th>
+                                <th class="py-3.5 px-3.5 font-bold text-right">Qty</th>
+                                <th class="py-3.5 px-3.5 font-bold text-right">Total Harga</th>
+                                <th class="py-3.5 px-3.5 font-bold">Supplier</th>
+                                <th class="py-3.5 px-3.5 font-bold text-center">Status PO (Kolom O)</th>
+                                <th class="py-3.5 px-3.5 font-bold text-center">Tujuan Kirim (Kolom P)</th>
+                                <th class="py-3.5 px-3.5 font-bold">No. Invoice</th>
+                                <th class="py-3.5 px-3.5 font-bold text-center">Status Bayar (Kolom S)</th>
+                                <th class="py-3.5 px-3.5 font-bold text-center sticky right-0 bg-[#1E3A8A]">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="po-table-body" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 4: DAFTAR KARYAWAN                                            -->
+        <!-- ================================================================= -->
+        <section id="tab-employees" class="tab-panel hidden space-y-5">
+            <div class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-extrabold text-slate-900">Daftar Karyawan CV GUNA ENERGY</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Kelola data personel teknisi, staf gudang, dan admin yang berwenang melakukan pengambilan/peminjaman barang.</p>
+                </div>
+                <button type="button" onclick="openEmployeeModal()" class="px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center gap-2 shadow-sm shrink-0">
+                    <i data-lucide="user-plus" class="w-4 h-4 text-amber-400"></i>
+                    <span>Tambah Karyawan</span>
+                </button>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 flex items-center gap-3">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
+                <input type="text" id="emp-search" oninput="renderEmployeesGrid()" placeholder="Cari NIK / ID karyawan, nama lengkap, atau divisi jabatan..." class="w-full text-xs focus:outline-none">
+            </div>
+
+            <div id="employees-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 5: PROFIL PERUSAHAAN RESMI & KODE AKSES ADMIN                 -->
+        <!-- ================================================================= -->
+        <section id="tab-company" class="tab-panel hidden space-y-6">
+            <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-6">
+                <div class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-900">Identitas Resmi Perusahaan &amp; Keamanan Admin</h2>
+                        <p class="text-xs text-slate-500 mt-1">Ubah logo resmi perusahaan, alamat kantor/gudang, nomor kontak resmi, dan PIN akses admin.</p>
+                    </div>
+                    <span class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900 self-start">Hak Akses: Administrator</span>
+                </div>
+
+                <form onsubmit="saveCompanyProfileForm(event)" class="grid grid-cols-1 lg:grid-cols-3 gap-6 text-xs">
+                    <!-- Logo Upload Card -->
+                    <div class="p-5 rounded-3xl bg-[#F0F9F0] border border-[#2E9E35]/30 flex flex-col items-center justify-center text-center space-y-4">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#1C6B21]">Logo Resmi Perusahaan</span>
+                        <div id="profile-logo-preview" class="w-28 h-28 rounded-3xl bg-white flex items-center justify-center shadow-md overflow-hidden border-4 border-[#2E9E35]/30 p-1.5">
+                        </div>
+                        <div class="space-y-2 w-full">
+                            <label class="w-full py-2.5 px-4 rounded-xl bg-[#2E9E35] hover:bg-[#238329] text-white font-bold cursor-pointer flex items-center justify-center gap-2 transition-all">
+                                <i data-lucide="upload" class="w-4 h-4 text-amber-300"></i>
+                                <span>Unggah Logo Baru (PNG/JPG)</span>
+                                <input type="file" id="company-logo-file" accept="image/*" onchange="handleCompanyLogoUpload(event)" class="hidden">
+                            </label>
+                            <button type="button" onclick="resetCompanyLogo()" class="w-full py-2 px-3 rounded-xl bg-white hover:bg-amber-50 border border-[#2E9E35]/30 text-neutral-700 hover:text-neutral-950 font-bold">
+                                Gunakan Logo Standar GE
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-neutral-500 leading-relaxed">Disarankan rasio persegi (1:1) ukuran maksimal 500 KB agar otomatis tersinkron ke Google Spreadsheet.</p>
+                    </div>
+
+                    <!-- Company Details & Admin PIN -->
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="comp-name" class="block font-bold text-slate-700 mb-1">Nama Resmi Perusahaan *</label>
+                                <input type="text" id="comp-name" required placeholder="CV GUNA ENERGY" class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold focus:outline-none focus:border-amber-500">
+                            </div>
+                            <div>
+                                <label for="comp-phone" class="block font-bold text-slate-700 mb-1">Nomor Telepon / WhatsApp Perusahaan *</label>
+                                <input type="text" id="comp-phone" required placeholder="021-5551234 / 0812-8888-9999" class="w-full px-4 py-3 rounded-2xl border border-slate-300 font-bold focus:outline-none focus:border-amber-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="comp-address" class="block font-bold text-slate-700 mb-1">Alamat Lengkap Kantor &amp; Gudang *</label>
+                            <textarea id="comp-address" rows="3" required placeholder="Jl. Raya Industri No. 88, Kawasan Pergudangan, Banten" class="w-full px-4 py-3 rounded-2xl border border-slate-300 focus:outline-none focus:border-amber-500"></textarea>
+                        </div>
+
+                        <div class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-3">
+                            <div class="flex items-center gap-2 text-amber-900 font-extrabold">
+                                <i data-lucide="key-round" class="w-4 h-4 text-amber-600"></i>
+                                <span>Pengaturan Kode Akses Terpisah (Inventory &amp; Admin)</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="comp-admin-pin" class="block font-bold text-slate-700 mb-1">PIN Admin Penuh (4 - 12 Karakter) *</label>
+                                    <div class="relative">
+                                        <input type="password" id="comp-admin-pin" required minlength="4" maxlength="12" placeholder="1234" class="w-full px-4 py-2.5 rounded-xl border border-amber-300 bg-white font-mono-code font-extrabold tracking-widest focus:outline-none focus:border-amber-600">
+                                        <button type="button" onclick="togglePinVisibility('comp-admin-pin')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                                            <i data-lucide="eye" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="comp-inventory-pin" class="block font-bold text-slate-700 mb-1">PIN Staf Inventory (4 - 12 Karakter) *</label>
+                                    <div class="relative">
+                                        <input type="password" id="comp-inventory-pin" required minlength="4" maxlength="12" placeholder="5678" class="w-full px-4 py-2.5 rounded-xl border border-emerald-300 bg-white font-mono-code font-extrabold tracking-widest focus:outline-none focus:border-emerald-600">
+                                        <button type="button" onclick="togglePinVisibility('comp-inventory-pin')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                                            <i data-lucide="eye" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end pt-2">
+                            <button type="submit" class="px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold flex items-center gap-2 shadow-sm transition-all">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                <span>Simpan Profil Perusahaan &amp; PIN</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- TAB 6: KONEKSI REAL-TIME GOOGLE SPREADSHEET                       -->
+        <!-- ================================================================= -->
+        <section id="tab-spreadsheet" class="tab-panel hidden space-y-6">
+            <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-6">
+                <div class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-extrabold text-slate-900">Integrasi Real-Time Google Spreadsheet</h2>
+                        <p class="text-xs text-slate-500 mt-1">Hubungkan aplikasi ini dengan Google Sheets agar setiap perubahan stok, karyawan, dan pengeluaran barang otomatis tersimpan &amp; terbaca di semua perangkat.</p>
+                    </div>
+                    <span id="settings-sync-badge" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-100 text-slate-600 self-start">Status: Belum Terhubung</span>
+                </div>
+
+                <!-- URL Connection Input -->
+                <div class="p-5 rounded-3xl bg-amber-50/70 border border-amber-200 space-y-4">
+                    <div>
+                        <label for="gas-url-input" class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">URL Web App Google Apps Script (<code class="text-amber-800">.../exec</code>)</label>
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="flex-1 px-4 py-3 rounded-2xl border-2 border-amber-300 bg-white text-xs font-mono-code focus:outline-none focus:border-amber-600">
+                            <button type="button" onclick="saveAndConnectSpreadsheet()" class="px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 shrink-0 shadow-xs">
+                                <i data-lucide="link" class="w-4 h-4 text-amber-400"></i>
+                                <span>Simpan &amp; Sinkron Sekarang</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button type="button" onclick="pushToSpreadsheet(true)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                            <span>Kirim Semua Data ke Sheet (Push)</span>
+                        </button>
+                        <button type="button" onclick="pullFromSpreadsheet(true)" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
+                            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+                            <span>Ambil Data Terbaru dari Sheet (Pull)</span>
+                        </button>
+                        <button type="button" onclick="disconnectSpreadsheet()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 text-rose-600 text-xs font-bold">
+                            Putuskan Koneksi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3-Step Guide & Copyable Apps Script -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="space-y-3">
+                        <h3 class="font-extrabold text-sm text-slate-900">Cara Menghubungkan ke Google Spreadsheet (3 Menit):</h3>
+                        <ol class="space-y-2.5 text-xs text-slate-600 leading-relaxed list-decimal pl-4">
+                            <li>Buka <strong>Google Sheets</strong> (<code class="font-bold">sheets.google.com</code>) dan buat file spreadsheet baru bernama <strong>Database CV GUNA ENERGY</strong>.</li>
+                            <li>Klik menu <strong>Ekstensi (Extensions) &rarr; Apps Script</strong>, hapus seluruh kode bawaan, lalu tempel <strong>Kode Apps Script</strong> di samping ini.</li>
+                            <li>Klik <strong>Terapkan (Deploy) &rarr; Deployment Baru</strong>, pilih jenis <strong>Aplikasi Web (Web App)</strong>, ubah akses menjadi <strong>Siapa saja (Anyone)</strong>, klik <strong>Deploy</strong>, lalu salin URL <code class="font-bold">/exec</code> ke kolom di atas.</li>
+                        </ol>
+                        <div class="p-3.5 rounded-2xl bg-slate-100 text-[11px] text-slate-600">
+                            <strong>Otomatisasi Real-Time:</strong> Setelah terhubung, aplikasi akan otomatis mengirim data setiap kali ada transaksi baru dan menarik pembaruan dari Spreadsheet setiap <strong>15 detik</strong>.
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-slate-800">Kode Google Apps Script (Siap Salin)</span>
+                            <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                <span>Salin Kode Script</span>
+                            </button>
+                        </div>
+                        <textarea id="gas-script-box" readonly rows="10" class="w-full p-3.5 rounded-2xl bg-slate-900 text-emerald-300 font-mono-code text-[11px] focus:outline-none leading-relaxed"></textarea>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODALS                                                                -->
+    <!-- ===================================================================== -->
+
+    <!-- Modal 1: Add / Edit Inventory Sparepart -->
+    <div id="inventory-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 id="inventory-modal-title" class="font-extrabold text-sm sm:text-base">Tambah Data Sparepart Gudang</h3>
+                <button type="button" onclick="closeModal('inventory-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveInventoryForm(event)" class="p-6 space-y-4 max-h-[85vh] overflow-y-auto text-xs">
+                <input type="hidden" id="item-edit-id">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Kode Barang *</label>
+                        <input type="text" id="item-code" required placeholder="SP-EL-001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono-code uppercase focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold text-slate-700 mb-1">Nama Sparepart *</label>
+                        <input type="text" id="item-name" required placeholder="Contoh: Magnetic Contactor Schneider 32A" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Kategori *</label>
+                        <input type="text" id="item-category" required placeholder="Elektrikal / Mekanikal / Kabel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Satuan *</label>
+                        <select id="item-unit" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold focus:outline-none">
+                            <option value="Pcs">Pcs</option>
+                            <option value="Unit">Unit</option>
+                            <option value="Set">Set</option>
+                            <option value="Meter">Meter</option>
+                            <option value="Roll">Roll</option>
+                            <option value="Box">Box</option>
+                            <option value="Liter">Liter</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Lokasi Rak *</label>
+                        <input type="text" id="item-rack" required placeholder="Rak A-01" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Stok Minimum *</label>
+                        <input type="number" id="item-min-stock" min="0" value="5" required class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Stok Awal *</label>
+                        <input type="number" id="item-initial-stock" min="0" value="10" required class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-emerald-700 mb-1">Barang Masuk</label>
+                        <input type="number" id="item-in-stock" min="0" value="0" required class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/40 font-bold text-emerald-800 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-rose-700 mb-1">Barang Keluar</label>
+                        <input type="number" id="item-out-stock" min="0" value="0" required class="w-full px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/40 font-bold text-rose-800 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Supplier *</label>
+                        <input type="text" id="item-supplier" required placeholder="PT Mitra Teknik Energi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Harga Satuan (Rp) *</label>
+                        <input type="number" id="item-price" min="0" step="500" value="150000" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Keterangan / Spesifikasi Teknis</label>
+                    <input type="text" id="item-notes" placeholder="Catatan spesifikasi voltase, ukuran, atau kondisi barang" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('inventory-modal')" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold text-slate-600">Batal</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold shadow-xs">Simpan Sparepart</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 2: Quick Barang Masuk (Restock) -->
+    <div id="restock-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-emerald-700 text-white flex items-center justify-between">
+                <h3 class="font-extrabold text-sm sm:text-base">Catat Barang Masuk (Restock)</h3>
+                <button type="button" onclick="closeModal('restock-modal')" class="p-1.5 rounded-lg text-emerald-200 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveRestockForm(event)" class="p-6 space-y-4 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Pilih Sparepart *</label>
+                    <select id="restock-item-id" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold focus:outline-none"></select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Jumlah Barang Masuk *</label>
+                    <input type="number" id="restock-qty" min="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50/40 text-sm font-extrabold text-emerald-900 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Keterangan / No. Surat Jalan Supplier</label>
+                    <input type="text" id="restock-note" placeholder="Contoh: Restock PO-045 dari supplier" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('restock-modal')" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold text-slate-600">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Tambah ke Stok Gudang</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 3: Permintaan Pengeluaran / Peminjaman Barang oleh Karyawan -->
+    <div id="issuance-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 class="font-extrabold text-sm sm:text-base flex items-center gap-2">
+                    <i data-lucide="clipboard-minus" class="w-4 h-4 text-amber-400"></i>
+                    <span>Form Pengeluaran / Peminjaman Barang</span>
+                </h3>
+                <button type="button" onclick="closeModal('issuance-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveIssuanceForm(event)" class="p-6 space-y-4 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Deskripsi Barang (Pilih Sparepart Gudang) *</label>
+                    <select id="iss-item-id" onchange="updateIssuanceAvailableHint()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold focus:outline-none focus:border-amber-500"></select>
+                    <p id="iss-stock-hint" class="text-[11px] font-bold text-emerald-700 mt-1">Stok tersedia: 0</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Jenis Permintaan *</label>
+                        <select id="iss-type" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50/50 font-bold text-slate-900 focus:outline-none">
+                            <option value="Ambil Permanen">Ambil Barang (Pemakaian)</option>
+                            <option value="Pinjam">Pinjam Barang (Sementara)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Jumlah Diambil / Dipinjam *</label>
+                        <input type="number" id="iss-qty" min="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-extrabold focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Nama Penerima (Karyawan) *</label>
+                    <select id="iss-employee-id" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold focus:outline-none focus:border-amber-500"></select>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Keterangan Pemakaian / Lokasi Proyek *</label>
+                    <textarea id="iss-purpose" rows="3" required placeholder="Contoh: Penggantian panel kontrol genset Proyek Cikande / Peminjaman alat ukur instalasi..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('issuance-modal')" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold text-slate-600">Batal</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold shadow-xs">Proses &amp; Potong Stok Otomatis</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 4: Add / Edit Employee -->
+    <div id="employee-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 id="employee-modal-title" class="font-extrabold text-sm sm:text-base">Tambah Data Karyawan</h3>
+                <button type="button" onclick="closeModal('employee-modal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveEmployeeForm(event)" class="p-6 space-y-4 text-xs">
+                <input type="hidden" id="emp-edit-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">NIK / ID Karyawan *</label>
+                        <input type="text" id="emp-nik" required placeholder="GE-005" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono-code uppercase focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Status *</label>
+                        <select id="emp-status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-semibold focus:outline-none">
+                            <option value="Aktif">Aktif</option>
+                            <option value="Nonaktif">Nonaktif</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Nama Lengkap Karyawan *</label>
+                    <input type="text" id="emp-name" required placeholder="Contoh: Ahmad Fauzi, S.T." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Divisi / Jabatan *</label>
+                    <input type="text" id="emp-role" required placeholder="Contoh: Teknisi Elektrikal & Panel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Nomor WhatsApp *</label>
+                    <input type="text" id="emp-phone" required placeholder="6281234567890" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-amber-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('employee-modal')" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold text-slate-600">Batal</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold">Simpan Karyawan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 5: Add / Edit Purchase Order (PO) -->
+    <div id="po-modal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 bg-[#1E3A8A] text-white flex items-center justify-between">
+                <h3 id="po-modal-title" class="font-extrabold text-sm sm:text-base flex items-center gap-2">
+                    <i data-lucide="shopping-cart" class="w-4 h-4 text-amber-300"></i>
+                    <span>Buat Purchase Order (PO) Baru</span>
+                </h3>
+                <button type="button" onclick="closeModal('po-modal')" class="p-1.5 rounded-lg text-blue-200 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="savePOForm(event)" class="p-6 space-y-4 max-h-[85vh] overflow-y-auto text-xs">
+                <input type="hidden" id="po-edit-id">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">No. PO *</label>
+                        <input type="text" id="po-no" required placeholder="PO-2026-001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono-code uppercase focus:outline-none focus:border-blue-600">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Tanggal PO *</label>
+                        <input type="date" id="po-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">No. PR / Ref</label>
+                        <input type="text" id="po-pr-ref" placeholder="PR-012" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-600">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Kode Barang *</label>
+                        <input type="text" id="po-item-code" required placeholder="SP-EL-001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono-code uppercase focus:outline-none">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold text-slate-700 mb-1">Nama Sparepart *</label>
+                        <input type="text" id="po-item-name" required placeholder="MCCB Schneider 3P 100A" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Kategori</label>
+                        <input type="text" id="po-category" placeholder="Elektrikal" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Qty PO *</label>
+                        <input type="number" id="po-qty" min="1" value="1" required class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Satuan *</label>
+                        <input type="text" id="po-unit" value="Unit" required class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Harga Satuan (Rp) *</label>
+                        <input type="number" id="po-price" min="0" value="0" required class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-blue-50/70 border border-blue-200">
+                    <div>
+                        <label class="block font-bold text-blue-950 mb-1">Status PO (Kolom O) *</label>
+                        <select id="po-status" class="w-full px-3 py-2.5 rounded-xl border border-blue-300 bg-white font-bold text-slate-900 focus:outline-none">
+                            <option value="Menunggu Approval">Menunggu Approval</option>
+                            <option value="Sudah PO">Sudah PO</option>
+                            <option value="Dalam Pengiriman">Dalam Pengiriman</option>
+                            <option value="Datang Sebagian">Datang Sebagian</option>
+                            <option value="Selesai">Selesai</option>
+                            <option value="Dibatalkan">Dibatalkan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-blue-950 mb-1">Tujuan Kirim (Kolom P) *</label>
+                        <select id="po-destination" class="w-full px-3 py-2.5 rounded-xl border border-blue-300 bg-white font-bold text-slate-900 focus:outline-none">
+                            <option value="CV Wonderex">CV Wonderex</option>
+                            <option value="Guna Energy">Guna Energy</option>
+                            <option value="Gudang Pusat">Gudang Pusat</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-blue-950 mb-1">Status Bayar (Kolom S) *</label>
+                        <select id="po-payment-status" class="w-full px-3 py-2.5 rounded-xl border border-blue-300 bg-white font-bold text-slate-900 focus:outline-none">
+                            <option value="Belum Bayar">Belum Bayar</option>
+                            <option value="DP">DP</option>
+                            <option value="Lunas">Lunas</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Supplier *</label>
+                        <input type="text" id="po-supplier" required placeholder="PT Sinar Elektrik Mandiri" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">PIC Pengaju</label>
+                        <input type="text" id="po-pic" placeholder="Siti Rahmawati" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">No. Invoice</label>
+                        <input type="text" id="po-invoice-no" placeholder="INV-2026-089" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Estimasi Tiba / Tgl Kirim</label>
+                        <input type="date" id="po-eta" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Keterangan PO</label>
+                        <input type="text" id="po-notes" placeholder="Catatan pengiriman / termin pembayaran" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('po-modal')" class="px-4 py-2.5 rounded-xl bg-slate-100 font-bold text-slate-600">Batal</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#1E3A8A] hover:bg-blue-900 text-white font-extrabold shadow-xs">Simpan Purchase Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION & REAL-TIME SPREADSHEET SYNC ENGINE            -->
+    <!-- ===================================================================== -->
+    <script>
+        const STORAGE_KEY = "cv_guna_energy_erp_v1";
+        const GAS_URL_KEY = "cv_guna_energy_gas_url_v1";
+        const SESSION_AUTH_KEY = "cv_guna_energy_admin_auth_v1";
+        const SESSION_ROLE_KEY = "cv_guna_energy_role_v1";
+        let selectedLoginRole = "inventory";
+        const GOOGLE_APPS_SCRIPT_TEMPLATE = `// =========================================================================
+// GOOGLE APPS SCRIPT - REAL-TIME SYNC CV GUNA ENERGY
+// =========================================================================
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var payload = {
+    status: "ok",
+    updatedAt: new Date().toISOString(),
+    companyProfile: readCompanySheet(ss),
+    employees: readSheetRows(ss, "Daftar_Karyawan"),
+    inventory: readSheetRows(ss, "Inventory_Sparepart"),
+    issuances: readSheetRows(ss, "Log_Pengeluaran")
+  };
+  return ContentService.createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var body = JSON.parse(e.postData.contents);
+
+  if (body.companyProfile) {
+    writeCompanySheet(ss, body.companyProfile);
+  }
+  if (body.employees) {
+    writeSheetRows(ss, "Daftar_Karyawan",
+      ["id", "nik", "name", "role", "phone", "status"],
+      ["ID", "NIK Karyawan", "Nama Karyawan", "Divisi / Jabatan", "No WhatsApp", "Status"],
+      body.employees
+    );
+  }
+  if (body.inventory) {
+    writeSheetRows(ss, "Inventory_Sparepart",
+      ["id", "code", "name", "category", "unit", "minStock", "initialStock", "inStock", "outStock", "finalStock", "stockStatus", "rack", "supplier", "price", "totalValue", "notes"],
+      ["ID", "Kode Barang", "Nama Sparepart", "Kategori", "Satuan", "Stok Minimum", "Stok Awal", "Barang Masuk", "Barang Keluar", "Stok Akhir", "Status Stok", "Lokasi Rak", "Supplier", "Harga Satuan", "Nilai Persediaan", "Keterangan"],
+      body.inventory
+    );
+  }
+  if (body.issuances) {
+    writeSheetRows(ss, "Log_Pengeluaran",
+      ["id", "date", "itemId", "itemCode", "itemName", "type", "qty", "unit", "employeeId", "employeeName", "purpose", "status"],
+      ["No Bukti", "Tanggal & Jam", "ID Barang", "Kode Barang", "Deskripsi Barang", "Jenis", "Jumlah", "Satuan", "ID Penerima", "Nama Penerima", "Keterangan Pemakaian", "Status"],
+      body.issuances
+    );
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ status: "saved", timestamp: new Date().toISOString() }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function readCompanySheet(ss) {
+  var sheet = ss.getSheetByName("Profil_Perusahaan");
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  var values = sheet.getDataRange().getValues();
+  var obj = {};
+  for (var i = 1; i < values.length; i++) {
+    if (values[i][0]) obj[values[i][0]] = values[i][1];
+  }
+  return obj;
+}
+
+function writeCompanySheet(ss, profile) {
+  var sheet = ss.getSheetByName("Profil_Perusahaan");
+  if (!sheet) sheet = ss.insertSheet("Profil_Perusahaan");
+  sheet.clearContents();
+  var rows = [
+    ["Key", "Value"],
+    ["name", profile.name || "CV GUNA ENERGY"],
+    ["address", profile.address || ""],
+    ["phone", profile.phone || ""],
+    ["adminPin", profile.adminPin || "1234"],
+    ["logoDataUrl", profile.logoDataUrl || ""]
+  ];
+  sheet.getRange(1, 1, rows.length, 2).setValues(rows);
+  sheet.getRange(1, 1, 1, 2).setFontWeight("bold");
+}
+
+function readSheetRows(ss, sheetName) {
+  var sheet = ss.getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var values = sheet.getDataRange().getValues();
+  var keys = values[0];
+  var rows = [];
+  for (var i = 1; i < values.length; i++) {
+    var obj = {};
+    for (var j = 0; j < keys.length; j++) {
+      obj[keys[j]] = values[i][j];
+    }
+    rows.push(obj);
+  }
+  return rows;
+}
+
+function writeSheetRows(ss, sheetName, keys, labels, items) {
+  var sheet = ss.getSheetByName(sheetName);
+  if (!sheet) sheet = ss.insertSheet(sheetName);
+  sheet.clearContents();
+  var matrix = [keys];
+  for (var i = 0; i < items.length; i++) {
+    var row = [];
+    for (var k = 0; k < keys.length; k++) {
+      row.push(items[i][keys[k]] !== undefined ? items[i][keys[k]] : "");
+    }
+    matrix.push(row);
+  }
+  sheet.getRange(1, 1, matrix.length, keys.length).setValues(matrix);
+  sheet.getRange(1, 1, 1, keys.length).setFontWeight("bold");
+}`;
+
+        // Default Initial Dataset for CV GUNA ENERGY
+        function createDefaultData() {
+            return {
+                companyProfile: {
+                    name: "CV GUNA ENERGY",
+                    address: "Jl. Raya Industri Energi No. 12, Serang - Banten",
+                    phone: "0254-5550199 / 0812-9000-1122",
+                    adminPin: "1234",
+                    inventoryPin: "5678",
+                    logoDataUrl: ""
+                },
+                employees: [
+                    { id: "EMP-01", nik: "GE-001", name: "Budi Santoso, S.T.", role: "Kepala Teknisi Elektrikal", phone: "6281211110001", status: "Aktif" },
+                    { id: "EMP-02", nik: "GE-002", name: "Rian Hidayat", role: "Teknisi Lapangan & Genset", phone: "6281211110002", status: "Aktif" },
+                    { id: "EMP-03", nik: "GE-003", name: "Dedi Kurniawan", role: "Staf Gudang & Logistik", phone: "6281211110003", status: "Aktif" },
+                    { id: "EMP-04", nik: "GE-004", name: "Siti Rahmawati", role: "Admin Proyek & Pengadaan", phone: "6281211110004", status: "Aktif" }
+                ],
+                inventory: [
+                    {
+                        id: "ITM-01",
+                        code: "SP-EL-001",
+                        name: "MCCB Schneider 3P 100A",
+                        category: "Elektrikal Panel",
+                        unit: "Unit",
+                        minStock: 3,
+                        initialStock: 8,
+                        inStock: 4,
+                        outStock: 2,
+                        rack: "Rak A-01",
+                        supplier: "PT Sinar Elektrik Mandiri",
+                        price: 1450000,
+                        notes: "36kA 380/415V untuk panel distribusi utama"
+                    },
+                    {
+                        id: "ITM-02",
+                        code: "SP-EL-002",
+                        name: "Magnetic Contactor LC1D32 220V",
+                        category: "Elektrikal Kontrol",
+                        unit: "Pcs",
+                        minStock: 5,
+                        initialStock: 10,
+                        inStock: 0,
+                        outStock: 6,
+                        rack: "Rak A-02",
+                        supplier: "PT Sinar Elektrik Mandiri",
+                        price: 420000,
+                        notes: "Coil 220VAC 32A motor starter"
+                    },
+                    {
+                        id: "ITM-03",
+                        code: "SP-KB-001",
+                        name: "Kabel NYYHY 4x16 mm Supreme",
+                        category: "Kabel & Konduktor",
+                        unit: "Meter",
+                        minStock: 50,
+                        initialStock: 120,
+                        inStock: 80,
+                        outStock: 45,
+                        rack: "Rak B-01",
+                        supplier: "CV Kabel Nusantara",
+                        price: 95000,
+                        notes: "Kabel serabut tembaga hitam standar PLN"
+                    },
+                    {
+                        id: "ITM-04",
+                        code: "SP-GN-001",
+                        name: "Filter Oli Genset Perkins 2654407",
+                        category: "Sparepart Genset",
+                        unit: "Pcs",
+                        minStock: 4,
+                        initialStock: 6,
+                        inStock: 0,
+                        outStock: 6,
+                        rack: "Rak C-03",
+                        supplier: "PT Diesel Power Jaya",
+                        price: 285000,
+                        notes: "Original Perkins untuk kapasitas 100-150 kVA"
+                    }
+                ],
+                issuances: [
+                    {
+                        id: "OUT-202612-01",
+                        date: "2026-12-16 09:30",
+                        itemId: "ITM-01",
+                        itemCode: "SP-EL-001",
+                        itemName: "MCCB Schneider 3P 100A",
+                        type: "Ambil Permanen",
+                        qty: 2,
+                        unit: "Unit",
+                        employeeId: "EMP-01",
+                        employeeName: "Budi Santoso, S.T.",
+                        purpose: "Instalasi Panel MDP Pabrik Kawasan Industri Cikande",
+                        status: "Terpakai"
+                    },
+                    {
+                        id: "OUT-202612-02",
+                        date: "2026-12-16 14:15",
+                        itemId: "ITM-02",
+                        itemCode: "SP-EL-002",
+                        itemName: "Magnetic Contactor LC1D32 220V",
+                        type: "Pinjam",
+                        qty: 1,
+                        unit: "Pcs",
+                        employeeId: "EMP-02",
+                        employeeName: "Rian Hidayat",
+                        purpose: "Pengujian & commissioning panel pompa sementara",
+                        status: "Dipinjam"
+                    }
+                ],
+                purchaseOrders: [
+                    {
+                        id: "PO-ITM-1",
+                        poNo: "PO-2026-001",
+                        poDate: "2026-12-20",
+                        itemCode: "SP-EL-001",
+                        itemName: "MCCB Schneider 3P 100A",
+                        category: "Elektrikal Panel",
+                        qty: 5,
+                        unit: "Unit",
+                        price: 1450000,
+                        totalPrice: 7250000,
+                        supplier: "PT Sinar Elektrik Mandiri",
+                        pic: "Siti Rahmawati",
+                        prRef: "PR-010",
+                        eta: "2026-12-27",
+                        notes: "Urgent proyek panel MDP Cikande",
+                        poStatus: "Dalam Pengiriman",
+                        destination: "Guna Energy",
+                        shipDate: "2026-12-22",
+                        invoiceNo: "INV-SEM-881",
+                        paymentStatus: "DP"
+                    },
+                    {
+                        id: "PO-ITM-2",
+                        poNo: "PO-2026-002",
+                        poDate: "2026-12-21",
+                        itemCode: "SP-EL-002",
+                        itemName: "Magnetic Contactor LC1D32 220V",
+                        category: "Elektrikal Kontrol",
+                        qty: 10,
+                        unit: "Pcs",
+                        price: 420000,
+                        totalPrice: 4200000,
+                        supplier: "PT Sinar Elektrik Mandiri",
+                        pic: "Budi Santoso",
+                        prRef: "PR-011",
+                        eta: "2026-12-28",
+                        notes: "Restock panel motor starter",
+                        poStatus: "Sudah PO",
+                        destination: "Gudang Pusat",
+                        shipDate: "",
+                        invoiceNo: "",
+                        paymentStatus: "Belum Bayar"
+                    },
+                    {
+                        id: "PO-ITM-3",
+                        poNo: "PO-2026-003",
+                        poDate: "2026-12-18",
+                        itemCode: "SP-KB-001",
+                        itemName: "Kabel NYYHY 4x16 mm Supreme",
+                        category: "Kabel & Konduktor",
+                        qty: 100,
+                        unit: "Meter",
+                        price: 95000,
+                        totalPrice: 9500000,
+                        supplier: "CV Kabel Nusantara",
+                        pic: "Siti Rahmawati",
+                        prRef: "PR-008",
+                        eta: "2026-12-22",
+                        notes: "Pengiriman tahap 1 selesai",
+                        poStatus: "Selesai",
+                        destination: "CV Wonderex",
+                        shipDate: "2026-12-20",
+                        invoiceNo: "INV-KN-204",
+                        paymentStatus: "Lunas"
+                    },
+                    {
+                        id: "PO-ITM-4",
+                        poNo: "PO-2026-004",
+                        poDate: "2026-12-23",
+                        itemCode: "SP-GN-001",
+                        itemName: "Filter Oli Genset Perkins 2654407",
+                        category: "Sparepart Genset",
+                        qty: 8,
+                        unit: "Pcs",
+                        price: 285000,
+                        totalPrice: 2280000,
+                        supplier: "PT Diesel Power Jaya",
+                        pic: "Rian Hidayat",
+                        prRef: "PR-012",
+                        eta: "2026-12-30",
+                        notes: "Menunggu tanda tangan manajer",
+                        poStatus: "Menunggu Approval",
+                        destination: "Gudang Pusat",
+                        shipDate: "",
+                        invoiceNo: "",
+                        paymentStatus: "Belum Bayar"
+                    },
+                    {
+                        id: "PO-ITM-5",
+                        poNo: "PO-2026-005",
+                        poDate: "2026-12-19",
+                        itemCode: "SP-PN-003",
+                        itemName: "Box Panel Indoor 80x60x25 cm",
+                        category: "Panel & Aksesoris",
+                        qty: 4,
+                        unit: "Unit",
+                        price: 1250000,
+                        totalPrice: 5000000,
+                        supplier: "PT Metal Box Indonesia",
+                        pic: "Dedi Kurniawan",
+                        prRef: "PR-009",
+                        eta: "2026-12-26",
+                        notes: "2 unit sudah diterima, sisa 2 unit menyusul",
+                        poStatus: "Datang Sebagian",
+                        destination: "CV Wonderex",
+                        shipDate: "2026-12-21",
+                        invoiceNo: "INV-MBI-119",
+                        paymentStatus: "DP"
+                    }
+                ]
+            };
+        }
+
+        let appData = loadAppData();
+        let pollingIntervalId = null;
+
+        function togglePinVisibility(inputId) {
+            const el = document.getElementById(inputId);
+            if (!el) return;
+            el.type = el.type === "password" ? "text" : "password";
+        }
+
+        function getComputedInventoryList() {
+            return (appData.inventory || []).map(item => {
+                const init = Number(item.initialStock || 0);
+                const inc = Number(item.inStock || 0);
+                const out = Number(item.outStock || 0);
+                const min = Number(item.minStock || 0);
+                const price = Number(item.price || 0);
+                const finalStock = Math.max(0, init + inc - out);
+                const stockStatus = finalStock <= 0 ? "Habis" : finalStock <= min ? "Menipis" : "Aman";
+                const totalValue = finalStock * price;
+                return { ...item, finalStock, stockStatus, totalValue };
+            });
+        }
+
+        // =====================================================================
+        // OFFICIAL VECTOR LOGO (CV GUNA ENERGY - GREEN SWIRL + GOLD CIRCLE + GE)
+        // =====================================================================
+        function getDefaultGELogoSVG() {
+            return `
+            <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <radialGradient id="geGoldGrad" cx="50%" cy="45%" r="55%">
+                        <stop offset="0%" stop-color="#FDE047"/>
+                        <stop offset="65%" stop-color="#F59E0B"/>
+                        <stop offset="100%" stop-color="#EA580C"/>
+                    </radialGradient>
+                </defs>
+                <!-- Upper Green Turbine Swoosh -->
+                <path d="M 33 65 C 22 36, 54 12, 102 25 C 72 22, 49 34, 43 52 C 39 60, 35 64, 33 65 Z" fill="#2E9E35"/>
+                <path d="M 31 74 C 16 48, 34 15, 76 17 C 46 21, 35 42, 42 64 C 44 70, 36 74, 31 74 Z" fill="#35B23D"/>
+                <!-- Lower Green Turbine Swoosh -->
+                <path d="M 87 55 C 98 84, 66 108, 18 95 C 48 98, 71 86, 77 68 C 81 60, 85 56, 87 55 Z" fill="#2E9E35"/>
+                <path d="M 89 46 C 104 72, 86 105, 44 103 C 74 99, 85 78, 78 56 C 76 50, 84 46, 89 46 Z" fill="#35B23D"/>
+                <!-- Central Gold-Orange Energy Core -->
+                <circle cx="60" cy="60" r="27" fill="url(#geGoldGrad)" stroke="#FFFFFF" stroke-width="2.5"/>
+                <!-- Bold Black Monogram GE -->
+                <text x="60" y="71" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="900" font-size="31" letter-spacing="-1.5" fill="#111827">GE</text>
+            </svg>`;
+        }
+
+        function ensureCompanyProfile() {
+            if (!appData.companyProfile) {
+                appData.companyProfile = createDefaultData().companyProfile;
+            }
+            if (!appData.companyProfile.inventoryPin) {
+                appData.companyProfile.inventoryPin = "5678";
+            }
+            return appData.companyProfile;
+        }
+        function selectLoginRole(role) {
+            selectedLoginRole = role;
+            const btnInv = document.getElementById("role-btn-inventory");
+            const btnAdm = document.getElementById("role-btn-admin");
+            const submitBtn = document.getElementById("login-submit-btn");
+            if (role === "admin") {
+                btnAdm.className = "py-2.5 rounded-xl text-xs font-extrabold transition-all bg-slate-900 text-amber-300 shadow-xs";
+                btnInv.className = "py-2.5 rounded-xl text-xs font-bold text-neutral-600 hover:text-neutral-950 transition-all";
+                if (submitBtn) submitBtn.innerHTML = `<i data-lucide="shield-check" class="w-4 h-4 text-amber-300"></i><span>Masuk sebagai Admin</span>`;
+            } else {
+                btnInv.className = "py-2.5 rounded-xl text-xs font-extrabold transition-all bg-[#2E9E35] text-white shadow-xs";
+                btnAdm.className = "py-2.5 rounded-xl text-xs font-bold text-neutral-600 hover:text-neutral-950 transition-all";
+                if (submitBtn) submitBtn.innerHTML = `<i data-lucide="unlock" class="w-4 h-4 text-amber-300"></i><span>Masuk ke Ruang Inventory</span>`;
+            }
+            lucide.createIcons();
+        }
+
+        function applyRolePermissions(role) {
+            const isAdmin = role === "admin";
+            document.querySelectorAll(".admin-only-nav").forEach(el => {
+                el.classList.toggle("hidden", !isAdmin);
+            });
+            const badge = document.getElementById("sidebar-active-role-badge");
+            if (badge) {
+                badge.textContent = isAdmin ? "Akses: Admin Penuh" : "Akses: Staf Inventory";
+            }
+            if (!isAdmin) {
+                const companyTab = document.getElementById("tab-company");
+                const sheetTab = document.getElementById("tab-spreadsheet");
+                if ((companyTab && !companyTab.classList.contains("hidden")) || (sheetTab && !sheetTab.classList.contains("hidden"))) {
+                    switchTab("inventory");
+                }
+            }
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const enteredPin = (document.getElementById("admin-pin-input")?.value || "").trim();
+            const profile = ensureCompanyProfile();
+            const validAdminPin = String(profile.adminPin || "1234").trim();
+            const validInvPin = String(profile.inventoryPin || "5678").trim();
+
+            if (selectedLoginRole === "admin") {
+                if (enteredPin === validAdminPin) {
+                    sessionStorage.setItem(SESSION_AUTH_KEY, "true");
+                    sessionStorage.setItem(SESSION_ROLE_KEY, "admin");
+                    document.getElementById("admin-login-screen").classList.add("hidden");
+                    document.getElementById("admin-pin-input").value = "";
+                    applyRolePermissions("admin");
+                    showToast("Login berhasil sebagai Admin Penuh.");
+                } else {
+                    showToast("PIN Admin tidak sesuai!", "error");
+                }
+            } else {
+                if (enteredPin === validInvPin || enteredPin === validAdminPin) {
+                    const role = enteredPin === validAdminPin && enteredPin !== validInvPin ? "admin" : "inventory";
+                    sessionStorage.setItem(SESSION_AUTH_KEY, "true");
+                    sessionStorage.setItem(SESSION_ROLE_KEY, role);
+                    document.getElementById("admin-login-screen").classList.add("hidden");
+                    document.getElementById("admin-pin-input").value = "";
+                    applyRolePermissions(role);
+                    showToast(role === "admin" ? "Login berhasil sebagai Admin Penuh." : "Login berhasil ke Ruang Inventory.");
+                } else {
+                    showToast("PIN Inventory tidak sesuai!", "error");
+                }
+            }
+        }
+
+        function lockAdminSession() {
+            sessionStorage.removeItem(SESSION_AUTH_KEY);
+            sessionStorage.removeItem(SESSION_ROLE_KEY);
+            document.getElementById("admin-login-screen").classList.remove("hidden");
+            document.getElementById("admin-pin-input").value = "";
+            showToast("Sesi telah dikunci.", "warning");
+        }
+
+        function checkAdminAuthOnBoot() {
+            const isAuthed = sessionStorage.getItem(SESSION_AUTH_KEY) === "true";
+            const role = sessionStorage.getItem(SESSION_ROLE_KEY) || "admin";
+            const lockScreen = document.getElementById("admin-login-screen");
+            if (isAuthed && lockScreen) {
+                lockScreen.classList.add("hidden");
+                applyRolePermissions(role);
+            }
+        }
+
+        function renderCompanyBranding() {
+            const profile = ensureCompanyProfile();
+            const compName = profile.name || "CV GUNA ENERGY";
+            const compAddress = profile.address || "Sistem Administrasi & Inventory Sparepart Gudang";
+            const compPhone = profile.phone || "";
+
+            document.title = `${compName} - Sistem Administrasi & Inventory Sparepart Gudang`;
+
+            const logoTargets = [
+                "login-company-logo",
+                "mobile-brand-logo",
+                "sidebar-brand-logo",
+                "hero-company-logo",
+                "profile-logo-preview"
+            ];
+
+            logoTargets.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (profile.logoDataUrl) {
+                    el.innerHTML = `<img src="${profile.logoDataUrl}" alt="${compName}" class="w-full h-full object-contain bg-white rounded-xl">`;
+                } else {
+                    el.innerHTML = getDefaultGELogoSVG();
+                }
+            });
+
+            const setText = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+
+            setText("login-company-name", compName);
+            setText("login-company-address", compAddress);
+            setText("login-company-phone", compPhone ? `Telp/WA: ${compPhone}` : "");
+            setText("mobile-brand-name", compName);
+            setText("mobile-brand-phone", compPhone || "Warehouse & Admin ERP");
+            setText("sidebar-brand-name", compName);
+            setText("sidebar-brand-phone", compPhone || "Administrasi & Gudang");
+            setText("sidebar-footer-company", `© 2026 ${compName}`);
+            setText("hero-company-title", `Dashboard ${compName}`);
+            setText("hero-company-address", compAddress);
+            setText("hero-company-phone-badge", compPhone ? `Kontak Resmi: ${compPhone}` : "Sistem Administrasi Operasional & Logistik Gudang");
+
+            // Populate Company Settings Form if present
+            const nameInput = document.getElementById("comp-name");
+            if (nameInput) nameInput.value = compName;
+            const phoneInput = document.getElementById("comp-phone");
+            if (phoneInput) phoneInput.value = compPhone;
+            const addrInput = document.getElementById("comp-address");
+            if (addrInput) addrInput.value = compAddress;
+            const pinInput = document.getElementById("comp-admin-pin");
+            if (pinInput) pinInput.value = profile.adminPin || "1234";
+            const invPinInput = document.getElementById("comp-inventory-pin");
+            if (invPinInput) invPinInput.value = profile.inventoryPin || "5678";
+        }
+
+        function handleCompanyLogoUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement("canvas");
+                    const maxDim = 240;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const profile = ensureCompanyProfile();
+                    profile.logoDataUrl = canvas.toDataURL("image/png", 0.9);
+                    renderCompanyBranding();
+                    lucide.createIcons();
+                    showToast("Pratinjau logo diperbarui. Klik 'Simpan Profil Perusahaan & PIN' untuk menyimpan.");
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetCompanyLogo() {
+            const profile = ensureCompanyProfile();
+            profile.logoDataUrl = "";
+            document.getElementById("company-logo-file").value = "";
+            renderCompanyBranding();
+            lucide.createIcons();
+            showToast("Logo dikembalikan ke standar. Klik Simpan untuk menerapkan.");
+        }
+
+        function saveCompanyProfileForm(e) {
+            e.preventDefault();
+            const profile = ensureCompanyProfile();
+            profile.name = document.getElementById("comp-name").value.trim() || "CV GUNA ENERGY";
+            profile.phone = document.getElementById("comp-phone").value.trim();
+            profile.address = document.getElementById("comp-address").value.trim();
+            profile.adminPin = document.getElementById("comp-admin-pin").value.trim() || "1234";
+            profile.inventoryPin = document.getElementById("comp-inventory-pin").value.trim() || "5678";
+
+            saveAppData(true);
+            showToast("Profil resmi perusahaan, logo, serta PIN Admin & Inventory berhasil disimpan!");
+        }
+
+        // =====================================================================
+        // STORAGE & REAL-TIME SPREADSHEET SYNC ENGINE
+        // =====================================================================
+        function loadAppData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed.inventory) && Array.isArray(parsed.employees)) {
+                        if (!parsed.companyProfile) {
+                            parsed.companyProfile = createDefaultData().companyProfile;
+                        }
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                console.error("Storage load error:", e);
+            }
+            return createDefaultData();
+        }
+
+        function saveAppData(triggerCloudPush = true) {
+            renderAll();
+            if (triggerCloudPush) {
+                pushToCloud(false);
+            }
+        }
+
+        function getGasUrl() {
+            return (document.getElementById("gas-url-input")?.value || "").trim();
+        }
+
+        function showToast(message, type = "success") {
+            const container = document.getElementById("toast-container");
+            if (!container) return;
+            const toast = document.createElement("div");
+            const colors = {
+                success: "bg-[#144718] text-white border-[#2E9E35]",
+                warning: "bg-amber-500 text-neutral-950 border-amber-600",
+                error: "bg-rose-600 text-white border-rose-700"
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs font-bold flex items-center gap-2 transition-all ${colors[type] || colors.success}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.remove();
+            }, 3500);
+        }
+
+        function updateSyncStatusUI(status, desc = "") {
+            const pill = document.getElementById("sidebar-sync-pill");
+            const descEl = document.getElementById("sidebar-sync-desc");
+            const mobileBadge = document.getElementById("mobile-sync-badge");
+            const settingsBadge = document.getElementById("settings-sync-badge");
+
+            if (status === "connected") {
+                if (pill) pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Aktif`;
+                if (mobileBadge) mobileBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud`;
+                if (settingsBadge) settingsBadge.textContent = "Status: Terhubung (Real-Time)";
+            } else if (status === "syncing") {
+                if (pill) pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse"></span> Menyimpan...`;
+            } else if (status === "error") {
+                if (pill) pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> Gagal Sinkron`;
+                if (mobileBadge) mobileBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> Error`;
+            } else {
+                if (pill) pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Mode Lokal`;
+                if (mobileBadge) mobileBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Lokal`;
+            }
+            if (descEl && desc) descEl.textContent = desc;
+        }
+
+        function formatRupiah(num) {
+            return "Rp " + Number(num || 0).toLocaleString("id-ID");
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById("app-sidebar");
+            const backdrop = document.getElementById("sidebar-backdrop");
+            if (!sidebar || !backdrop) return;
+            sidebar.classList.toggle("-translate-x-full");
+            backdrop.classList.toggle("hidden");
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.add("hidden"));
+            const target = document.getElementById(`tab-${tabName}`);
+            if (target) target.classList.remove("hidden");
+
+            document.querySelectorAll(".nav-btn").forEach(btn => {
+                if (btn.getAttribute("data-nav") === tabName) {
+                    btn.className = "nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-extrabold bg-gradient-to-r from-amber-400 to-orange-500 text-neutral-950 shadow-md shadow-black/15 transition-all" + (btn.classList.contains("admin-only-nav") ? " admin-only-nav" : "");
+                } else {
+                    btn.className = "nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-semibold text-emerald-100 hover:bg-[#1E6824] hover:text-white transition-all" + (btn.classList.contains("admin-only-nav") ? " admin-only-nav" : "");
+                }
+            });
+
+            const sidebar = document.getElementById("app-sidebar");
+            const backdrop = document.getElementById("sidebar-backdrop");
+            if (sidebar && !sidebar.classList.contains("-translate-x-full") && window.innerWidth < 1024) {
+                sidebar.classList.add("-translate-x-full");
+                if (backdrop) backdrop.classList.add("hidden");
+            }
+            lucide.createIcons();
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove("hidden");
+            lucide.createIcons();
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add("hidden");
+        }
+
+        function renderAll() {
+            renderCompanyBranding();
+            renderDashboard();
+            renderInventoryTable();
+            renderIssuanceTable();
+            renderPOTable();
+            renderEmployeesGrid();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderDashboard() {
+            const invList = getComputedInventoryList();
+            const totalValue = invList.reduce((sum, i) => sum + i.totalValue, 0);
+            const criticalItems = invList.filter(i => i.stockStatus !== "Aman");
+            const issuances = appData.issuances || [];
+            const activeLoans = issuances.filter(x => x.status === "Dipinjam").length;
+            const employees = appData.employees || [];
+
+            const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            setText("kpi-total-value", formatRupiah(totalValue));
+            setText("kpi-total-sku", `${invList.length} jenis sparepart terdaftar`);
+            setText("kpi-low-stock", `${criticalItems.length} Item`);
+            setText("kpi-total-issuance", `${issuances.length} Transaksi`);
+            setText("kpi-active-loans", `${activeLoans} barang sedang dipinjam`);
+            setText("kpi-total-employees", `${employees.length} Orang`);
+
+            const critEl = document.getElementById("dash-critical-list");
+            if (critEl) {
+                critEl.innerHTML = criticalItems.length === 0
+                    ? `<div class="p-4 rounded-2xl bg-emerald-50 text-emerald-800 text-xs font-semibold text-center">Semua stok sparepart dalam kondisi aman.</div>`
+                    : criticalItems.slice(0, 5).map(item => `
+                        <div class="p-3.5 rounded-2xl border border-rose-100 bg-rose-50/40 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold text-slate-900 truncate">${item.name}</p>
+                                <p class="text-[11px] text-slate-500 font-mono-code">${item.code} &bull; ${item.rack}</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${item.stockStatus === "Habis" ? "bg-rose-600 text-white" : "bg-amber-200 text-amber-900"}">
+                                Sisa ${item.finalStock} ${item.unit} (${item.stockStatus})
+                            </span>
+                        </div>
+                    `).join("");
+            }
+
+            const issEl = document.getElementById("dash-issuance-list");
+            if (issEl) {
+                issEl.innerHTML = issuances.length === 0
+                    ? `<div class="p-4 rounded-2xl bg-slate-50 text-slate-500 text-xs text-center">Belum ada transaksi pengeluaran barang.</div>`
+                    : issuances.slice(0, 5).map(x => `
+                        <div class="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="text-xs font-extrabold text-slate-900 truncate">${x.itemName} (${x.qty} ${x.unit})</p>
+                                <p class="text-[11px] text-slate-500 truncate">${x.employeeName} &bull; ${x.date}</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${x.status === "Dipinjam" ? "bg-amber-100 text-amber-800" : x.status === "Dikembalikan" ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-800"}">
+                                ${x.status}
+                            </span>
+                        </div>
+                    `).join("");
+            }
+        }
+
+        function renderInventoryTable() {
+            const tbody = document.getElementById("inventory-table-body");
+            if (!tbody) return;
+            const q = (document.getElementById("inv-search")?.value || "").toLowerCase();
+            const statusFilter = document.getElementById("inv-status-filter")?.value || "ALL";
+
+            const rows = getComputedInventoryList().filter(item => {
+                const matchQ = !q || [item.code, item.name, item.category, item.rack, item.supplier].some(v => String(v || "").toLowerCase().includes(q));
+                const matchS = statusFilter === "ALL" || item.stockStatus === statusFilter;
+                return matchQ && matchS;
+            });
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="16" class="py-8 text-center text-slate-400">Tidak ada data sparepart yang sesuai.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rows.map(item => {
+                const badgeClass = item.stockStatus === "Aman" ? "bg-emerald-100 text-emerald-800"
+                    : item.stockStatus === "Menipis" ? "bg-amber-100 text-amber-900"
+                    : "bg-rose-100 text-rose-700";
+                return `
+                    <tr class="hover:bg-emerald-50/40 transition-colors">
+                        <td class="py-3 px-3.5 font-mono-code font-bold text-slate-900">${item.code}</td>
+                        <td class="py-3 px-3.5 font-bold text-slate-900">${item.name}</td>
+                        <td class="py-3 px-3.5 text-slate-600">${item.category}</td>
+                        <td class="py-3 px-3.5 text-center">${item.unit}</td>
+                        <td class="py-3 px-3.5 text-right font-semibold">${item.minStock}</td>
+                        <td class="py-3 px-3.5 text-right">${item.initialStock}</td>
+                        <td class="py-3 px-3.5 text-right font-bold text-emerald-700">+${item.inStock}</td>
+                        <td class="py-3 px-3.5 text-right font-bold text-rose-600">-${item.outStock}</td>
+                        <td class="py-3 px-3.5 text-right font-extrabold text-slate-950 bg-amber-50/60">${item.finalStock}</td>
+                        <td class="py-3 px-3.5 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${badgeClass}">${item.stockStatus}</span></td>
+                        <td class="py-3 px-3.5 font-semibold">${item.rack}</td>
+                        <td class="py-3 px-3.5 text-slate-600">${item.supplier}</td>
+                        <td class="py-3 px-3.5 text-right font-mono-code">${formatRupiah(item.price)}</td>
+                        <td class="py-3 px-3.5 text-right font-mono-code font-extrabold text-[#144718]">${formatRupiah(item.totalValue)}</td>
+                        <td class="py-3 px-3.5 text-slate-500 max-w-xs truncate">${item.notes || "-"}</td>
+                        <td class="py-3 px-3.5 text-center sticky right-0 bg-white">
+                            <div class="flex items-center justify-center gap-1">
+                                <button type="button" onclick="openInventoryModal('${item.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-200 text-slate-700" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                <button type="button" onclick="deleteInventoryItem('${item.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-600" title="Hapus"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function openInventoryModal(editId = "") {
+            const title = document.getElementById("inventory-modal-title");
+            document.getElementById("item-edit-id").value = editId;
+            if (editId) {
+                const item = (appData.inventory || []).find(i => i.id === editId);
+                if (!item) return;
+                title.textContent = "Edit Data Sparepart Gudang";
+                document.getElementById("item-code").value = item.code || "";
+                document.getElementById("item-name").value = item.name || "";
+                document.getElementById("item-category").value = item.category || "";
+                document.getElementById("item-unit").value = item.unit || "Pcs";
+                document.getElementById("item-rack").value = item.rack || "";
+                document.getElementById("item-min-stock").value = item.minStock ?? 0;
+                document.getElementById("item-initial-stock").value = item.initialStock ?? 0;
+                document.getElementById("item-in-stock").value = item.inStock ?? 0;
+                document.getElementById("item-out-stock").value = item.outStock ?? 0;
+                document.getElementById("item-supplier").value = item.supplier || "";
+                document.getElementById("item-price").value = item.price ?? 0;
+                document.getElementById("item-notes").value = item.notes || "";
+            } else {
+                title.textContent = "Tambah Data Sparepart Gudang";
+                document.getElementById("item-code").value = "";
+                document.getElementById("item-name").value = "";
+                document.getElementById("item-category").value = "";
+                document.getElementById("item-unit").value = "Pcs";
+                document.getElementById("item-rack").value = "";
+                document.getElementById("item-min-stock").value = 5;
+                document.getElementById("item-initial-stock").value = 10;
+                document.getElementById("item-in-stock").value = 0;
+                document.getElementById("item-out-stock").value = 0;
+                document.getElementById("item-supplier").value = "";
+                document.getElementById("item-price").value = 0;
+                document.getElementById("item-notes").value = "";
+            }
+            openModal("inventory-modal");
+        }
+
+        function saveInventoryForm(e) {
+            e.preventDefault();
+            const editId = document.getElementById("item-edit-id").value;
+            const payload = {
+                id: editId || "ITM-" + Date.now(),
+                code: document.getElementById("item-code").value.trim().toUpperCase(),
+                name: document.getElementById("item-name").value.trim(),
+                category: document.getElementById("item-category").value.trim(),
+                unit: document.getElementById("item-unit").value,
+                rack: document.getElementById("item-rack").value.trim(),
+                minStock: Number(document.getElementById("item-min-stock").value || 0),
+                initialStock: Number(document.getElementById("item-initial-stock").value || 0),
+                inStock: Number(document.getElementById("item-in-stock").value || 0),
+                outStock: Number(document.getElementById("item-out-stock").value || 0),
+                supplier: document.getElementById("item-supplier").value.trim(),
+                price: Number(document.getElementById("item-price").value || 0),
+                notes: document.getElementById("item-notes").value.trim()
+            };
+            if (!Array.isArray(appData.inventory)) appData.inventory = [];
+            if (editId) {
+                const idx = appData.inventory.findIndex(i => i.id === editId);
+                if (idx >= 0) appData.inventory[idx] = payload;
+            } else {
+                appData.inventory.unshift(payload);
+            }
+            closeModal("inventory-modal");
+            saveAppData(true);
+            showToast("Data sparepart berhasil disimpan.");
+        }
+
+        function deleteInventoryItem(id) {
+            appData.inventory = (appData.inventory || []).filter(i => i.id !== id);
+            saveAppData(true);
+            showToast("Sparepart dihapus dari daftar.", "warning");
+        }
+
+        function openRestockModal() {
+            const sel = document.getElementById("restock-item-id");
+            if (!sel) return;
+            sel.innerHTML = (appData.inventory || []).map(i => `<option value="${i.id}">${i.code} - ${i.name}</option>`).join("");
+            document.getElementById("restock-qty").value = 1;
+            document.getElementById("restock-note").value = "";
+            openModal("restock-modal");
+        }
+
+        function saveRestockForm(e) {
+            e.preventDefault();
+            const id = document.getElementById("restock-item-id").value;
+            const qty = Number(document.getElementById("restock-qty").value || 0);
+            const item = (appData.inventory || []).find(i => i.id === id);
+            if (!item || qty <= 0) return;
+            item.inStock = Number(item.inStock || 0) + qty;
+            closeModal("restock-modal");
+            saveAppData(true);
+            showToast(`Berhasil menambahkan +${qty} ${item.unit} ke ${item.name}.`);
+        }
+
+        function renderIssuanceTable() {
+            const tbody = document.getElementById("issuance-table-body");
+            if (!tbody) return;
+            const q = (document.getElementById("iss-search")?.value || "").toLowerCase();
+            const f = document.getElementById("iss-type-filter")?.value || "ALL";
+            const rows = (appData.issuances || []).filter(x => {
+                const matchQ = !q || [x.id, x.itemCode, x.itemName, x.employeeName, x.purpose].some(v => String(v || "").toLowerCase().includes(q));
+                const matchF = f === "ALL" || x.type === f || x.status === f;
+                return matchQ && matchF;
+            });
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada data pengeluaran/peminjaman barang.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = rows.map(x => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4"><p class="font-mono-code font-bold text-slate-900">${x.id}</p><p class="text-[11px] text-slate-500">${x.date}</p></td>
+                    <td class="py-3 px-4"><p class="font-bold text-slate-900">${x.itemName}</p><p class="text-[11px] font-mono-code text-slate-500">${x.itemCode}</p></td>
+                    <td class="py-3 px-4 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${x.type === "Pinjam" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}">${x.type}</span></td>
+                    <td class="py-3 px-4 text-right font-extrabold">${x.qty} ${x.unit}</td>
+                    <td class="py-3 px-4 font-semibold">${x.employeeName}</td>
+                    <td class="py-3 px-4 text-slate-600 max-w-xs">${x.purpose}</td>
+                    <td class="py-3 px-4 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${x.status === "Dipinjam" ? "bg-amber-200 text-amber-900" : x.status === "Dikembalikan" ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-800"}">${x.status}</span></td>
+                    <td class="py-3 px-4 text-center">
+                        ${x.status === "Dipinjam" ? `<button type="button" onclick="returnLoanItem('${x.id}')" class="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Kembalikan</button>` : `<span class="text-slate-300">-</span>`}
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        function openIssuanceModal() {
+            const itemSel = document.getElementById("iss-item-id");
+            const empSel = document.getElementById("iss-employee-id");
+            itemSel.innerHTML = getComputedInventoryList().map(i => `<option value="${i.id}">${i.code} - ${i.name} (Stok: ${i.finalStock} ${i.unit})</option>`).join("");
+            empSel.innerHTML = (appData.employees || []).map(e => `<option value="${e.id}">${e.nik} - ${e.name}</option>`).join("");
+            document.getElementById("iss-qty").value = 1;
+            document.getElementById("iss-purpose").value = "";
+            updateIssuanceAvailableHint();
+            openModal("issuance-modal");
+        }
+
+        function updateIssuanceAvailableHint() {
+            const id = document.getElementById("iss-item-id")?.value;
+            const item = getComputedInventoryList().find(i => i.id === id);
+            const hint = document.getElementById("iss-stock-hint");
+            if (hint && item) {
+                hint.textContent = `Stok tersedia: ${item.finalStock} ${item.unit}`;
+            }
+        }
+
+        function saveIssuanceForm(e) {
+            e.preventDefault();
+            const itemId = document.getElementById("iss-item-id").value;
+            const empId = document.getElementById("iss-employee-id").value;
+            const type = document.getElementById("iss-type").value;
+            const qty = Number(document.getElementById("iss-qty").value || 0);
+            const purpose = document.getElementById("iss-purpose").value.trim();
+
+            const rawItem = (appData.inventory || []).find(i => i.id === itemId);
+            const compItem = getComputedInventoryList().find(i => i.id === itemId);
+            const emp = (appData.employees || []).find(em => em.id === empId);
+
+            if (!rawItem || !compItem || !emp) return;
+            if (qty > compItem.finalStock) {
+                showToast(`Stok tidak cukup! Tersedia hanya ${compItem.finalStock} ${compItem.unit}.`, "error");
+                return;
+            }
+
+            rawItem.outStock = Number(rawItem.outStock || 0) + qty;
+            if (!Array.isArray(appData.issuances)) appData.issuances = [];
+            appData.issuances.unshift({
+                id: "OUT-" + Date.now().toString().slice(-6),
+                date: new Date().toLocaleString("id-ID"),
+                itemId: rawItem.id,
+                itemCode: rawItem.code,
+                itemName: rawItem.name,
+                type,
+                qty,
+                unit: rawItem.unit,
+                employeeId: emp.id,
+                employeeName: emp.name,
+                purpose,
+                status: type === "Pinjam" ? "Dipinjam" : "Terpakai"
+            });
+
+            closeModal("issuance-modal");
+            saveAppData(true);
+            showToast("Pengeluaran barang berhasil dicatat & stok diperbarui.");
+        }
+
+        function returnLoanItem(issId) {
+            const iss = (appData.issuances || []).find(x => x.id === issId);
+            if (!iss || iss.status !== "Dipinjam") return;
+            const item = (appData.inventory || []).find(i => i.id === iss.itemId);
+            if (item) {
+                item.outStock = Math.max(0, Number(item.outStock || 0) - Number(iss.qty || 0));
+            }
+            iss.status = "Dikembalikan";
+            saveAppData(true);
+            showToast("Barang pinjaman telah dikembalikan ke stok gudang.");
+        }
+
+        function renderPOTable() {
+            const tbody = document.getElementById("po-table-body");
+            if (!tbody) return;
+            const q = (document.getElementById("po-search")?.value || "").toLowerCase();
+            const dest = document.getElementById("po-dest-filter")?.value || "ALL";
+            const status = document.getElementById("po-status-filter")?.value || "ALL";
+
+            const rows = (appData.purchaseOrders || []).filter(p => {
+                const matchQ = !q || [p.poNo, p.itemCode, p.itemName, p.supplier, p.invoiceNo].some(v => String(v || "").toLowerCase().includes(q));
+                const matchD = dest === "ALL" || p.destination === dest;
+                const matchS = status === "ALL" || p.poStatus === status;
+                return matchQ && matchD && matchS;
+            });
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">Tidak ada data Purchase Order yang sesuai.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = rows.map(p => `
+                <tr class="hover:bg-blue-50/40">
+                    <td class="py-3 px-3.5 font-mono-code font-bold text-blue-900">${p.poNo}</td>
+                    <td class="py-3 px-3.5">${p.poDate || "-"}</td>
+                    <td class="py-3 px-3.5"><p class="font-bold text-slate-900">${p.itemName}</p><p class="text-[11px] font-mono-code text-slate-500">${p.itemCode}</p></td>
+                    <td class="py-3 px-3.5 text-right font-bold">${p.qty} ${p.unit}</td>
+                    <td class="py-3 px-3.5 text-right font-mono-code font-extrabold">${formatRupiah(p.totalPrice || (Number(p.qty || 0) * Number(p.price || 0)))}</td>
+                    <td class="py-3 px-3.5">${p.supplier}</td>
+                    <td class="py-3 px-3.5 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-900">${p.poStatus}</span></td>
+                    <td class="py-3 px-3.5 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800">${p.destination}</span></td>
+                    <td class="py-3 px-3.5 font-mono-code">${p.invoiceNo || "-"}</td>
+                    <td class="py-3 px-3.5 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${p.paymentStatus === "Lunas" ? "bg-emerald-100 text-emerald-800" : p.paymentStatus === "DP" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-700"}">${p.paymentStatus}</span></td>
+                    <td class="py-3 px-3.5 text-center sticky right-0 bg-white">
+                        <button type="button" onclick="openPOModal('${p.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-blue-900"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button type="button" onclick="deletePO('${p.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        function openPOModal(editId = "") {
+            document.getElementById("po-edit-id").value = editId;
+            if (editId) {
+                const p = (appData.purchaseOrders || []).find(x => x.id === editId);
+                if (!p) return;
+                document.getElementById("po-no").value = p.poNo || "";
+                document.getElementById("po-date").value = p.poDate || "";
+                document.getElementById("po-pr-ref").value = p.prRef || "";
+                document.getElementById("po-item-code").value = p.itemCode || "";
+                document.getElementById("po-item-name").value = p.itemName || "";
+                document.getElementById("po-category").value = p.category || "";
+                document.getElementById("po-qty").value = p.qty || 1;
+                document.getElementById("po-unit").value = p.unit || "Unit";
+                document.getElementById("po-price").value = p.price || 0;
+                document.getElementById("po-status").value = p.poStatus || "Menunggu Approval";
+                document.getElementById("po-destination").value = p.destination || "Guna Energy";
+                document.getElementById("po-payment-status").value = p.paymentStatus || "Belum Bayar";
+                document.getElementById("po-supplier").value = p.supplier || "";
+                document.getElementById("po-pic").value = p.pic || "";
+                document.getElementById("po-invoice-no").value = p.invoiceNo || "";
+                document.getElementById("po-eta").value = p.eta || "";
+                document.getElementById("po-notes").value = p.notes || "";
+            } else {
+                document.getElementById("po-no").value = "PO-2026-" + String((appData.purchaseOrders || []).length + 1).padStart(3, "0");
+                document.getElementById("po-date").value = new Date().toISOString().slice(0, 10);
+                document.getElementById("po-pr-ref").value = "";
+                document.getElementById("po-item-code").value = "";
+                document.getElementById("po-item-name").value = "";
+                document.getElementById("po-category").value = "";
+                document.getElementById("po-qty").value = 1;
+                document.getElementById("po-unit").value = "Unit";
+                document.getElementById("po-price").value = 0;
+                document.getElementById("po-status").value = "Menunggu Approval";
+                document.getElementById("po-destination").value = "Guna Energy";
+                document.getElementById("po-payment-status").value = "Belum Bayar";
+                document.getElementById("po-supplier").value = "";
+                document.getElementById("po-pic").value = "";
+                document.getElementById("po-invoice-no").value = "";
+                document.getElementById("po-eta").value = "";
+                document.getElementById("po-notes").value = "";
+            }
+            openModal("po-modal");
+        }
+
+        function savePOForm(e) {
+            e.preventDefault();
+            const editId = document.getElementById("po-edit-id").value;
+            const qty = Number(document.getElementById("po-qty").value || 0);
+            const price = Number(document.getElementById("po-price").value || 0);
+            const payload = {
+                id: editId || "PO-ITM-" + Date.now(),
+                poNo: document.getElementById("po-no").value.trim().toUpperCase(),
+                poDate: document.getElementById("po-date").value,
+                prRef: document.getElementById("po-pr-ref").value.trim(),
+                itemCode: document.getElementById("po-item-code").value.trim().toUpperCase(),
+                itemName: document.getElementById("po-item-name").value.trim(),
+                category: document.getElementById("po-category").value.trim(),
+                qty,
+                unit: document.getElementById("po-unit").value.trim(),
+                price,
+                totalPrice: qty * price,
+                poStatus: document.getElementById("po-status").value,
+                destination: document.getElementById("po-destination").value,
+                paymentStatus: document.getElementById("po-payment-status").value,
+                supplier: document.getElementById("po-supplier").value.trim(),
+                pic: document.getElementById("po-pic").value.trim(),
+                invoiceNo: document.getElementById("po-invoice-no").value.trim(),
+                eta: document.getElementById("po-eta").value,
+                notes: document.getElementById("po-notes").value.trim()
+            };
+            if (!Array.isArray(appData.purchaseOrders)) appData.purchaseOrders = [];
+            if (editId) {
+                const idx = appData.purchaseOrders.findIndex(x => x.id === editId);
+                if (idx >= 0) appData.purchaseOrders[idx] = payload;
+            } else {
+                appData.purchaseOrders.unshift(payload);
+            }
+            closeModal("po-modal");
+            saveAppData(true);
+            showToast("Purchase Order (PO) berhasil disimpan.");
+        }
+
+        function deletePO(id) {
+            appData.purchaseOrders = (appData.purchaseOrders || []).filter(p => p.id !== id);
+            saveAppData(true);
+            showToast("Purchase Order dihapus.", "warning");
+        }
+
+        function renderEmployeesGrid() {
+            const grid = document.getElementById("employees-grid");
+            if (!grid) return;
+            const q = (document.getElementById("emp-search")?.value || "").toLowerCase();
+            const list = (appData.employees || []).filter(e => !q || [e.nik, e.name, e.role].some(v => String(v || "").toLowerCase().includes(q)));
+            grid.innerHTML = list.map(e => `
+                <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-2xs flex flex-col justify-between gap-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono-code font-bold bg-[#F0F9F0] text-[#1C6B21]">${e.nik}</span>
+                            <h3 class="font-extrabold text-sm text-slate-900 mt-1.5">${e.name}</h3>
+                            <p class="text-xs text-slate-500">${e.role}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${e.status === "Aktif" ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}">${e.status}</span>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-slate-100">
+                        <span class="text-xs font-mono-code text-slate-600">${e.phone}</span>
+                        <div class="flex gap-1.5">
+                            <button type="button" onclick="openEmployeeModal('${e.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-amber-200 text-xs font-bold">Edit</button>
+                            <button type="button" onclick="deleteEmployee('${e.id}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">Hapus</button>
+                        </div>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        function openEmployeeModal(editId = "") {
+            document.getElementById("emp-edit-id").value = editId;
+            if (editId) {
+                const e = (appData.employees || []).find(x => x.id === editId);
+                if (!e) return;
+                document.getElementById("employee-modal-title").textContent = "Edit Data Karyawan";
+                document.getElementById("emp-nik").value = e.nik || "";
+                document.getElementById("emp-status").value = e.status || "Aktif";
+                document.getElementById("emp-name").value = e.name || "";
+                document.getElementById("emp-role").value = e.role || "";
+                document.getElementById("emp-phone").value = e.phone || "";
+            } else {
+                document.getElementById("employee-modal-title").textContent = "Tambah Data Karyawan";
+                document.getElementById("emp-nik").value = "";
+                document.getElementById("emp-status").value = "Aktif";
+                document.getElementById("emp-name").value = "";
+                document.getElementById("emp-role").value = "";
+                document.getElementById("emp-phone").value = "";
+            }
+            openModal("employee-modal");
+        }
+
+        function saveEmployeeForm(e) {
+            e.preventDefault();
+            const editId = document.getElementById("emp-edit-id").value;
+            const payload = {
+                id: editId || "EMP-" + Date.now(),
+                nik: document.getElementById("emp-nik").value.trim().toUpperCase(),
+                status: document.getElementById("emp-status").value,
+                name: document.getElementById("emp-name").value.trim(),
+                role: document.getElementById("emp-role").value.trim(),
+                phone: document.getElementById("emp-phone").value.trim()
+            };
+            if (!Array.isArray(appData.employees)) appData.employees = [];
+            if (editId) {
+                const idx = appData.employees.findIndex(x => x.id === editId);
+                if (idx >= 0) appData.employees[idx] = payload;
+            } else {
+                appData.employees.unshift(payload);
+            }
+            closeModal("employee-modal");
+            saveAppData(true);
+            showToast("Data karyawan berhasil disimpan.");
+        }
+
+        function deleteEmployee(id) {
+            appData.employees = (appData.employees || []).filter(e => e.id !== id);
+            saveAppData(true);
+            showToast("Data karyawan dihapus.", "warning");
+        }
+
+        function exportAllToExcel() {
+            if (typeof XLSX === "undefined") {
+                showToast("Library Excel belum dimuat.", "error");
+                return;
+            }
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(getComputedInventoryList()), "Inventory_Sparepart");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.issuances || []), "Log_Pengeluaran");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.purchaseOrders || []), "Purchase_Order");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appData.employees || []), "Daftar_Karyawan");
+            XLSX.writeFile(wb, `Laporan_CV_GUNA_ENERGY_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            showToast("Laporan Excel (.xlsx) berhasil diunduh.");
+        }
+
+        function copyAppsScriptCode() {
+            const box = document.getElementById("gas-script-box");
+            if (!box) return;
+            box.select();
+            document.execCommand("copy");
+            showToast("Kode Google Apps Script berhasil disalin!");
+        }
+
+        function saveAndConnectSpreadsheet() {
+            showToast("Pengaturan URL Spreadsheet disimpan.");
+        }
+
+        function pushToSpreadsheet() {
+            if (typeof window.pushToCloud === "function") window.pushToCloud(true);
+        }
+
+        function pullFromSpreadsheet() {
+            showToast("Menggunakan sinkronisasi Cloud Real-Time otomatis.");
+        }
+
+        function disconnectSpreadsheet() {
+            document.getElementById("gas-url-input").value = "";
+            showToast("URL Spreadsheet dikosongkan.", "warning");
+        }
+
+        // Expose functions to module script for Firebase Real-Time Sync
+        window.appData = appData;
+        window.renderAll = renderAll;
+        window.updateSyncStatusUI = updateSyncStatusUI;
+        window.showToast = showToast;
+        window.pushToCloud = window.pushToCloud || function() {};
+
+        // =====================================================================
+        // INITIALIZE APPLICATION ON LOAD
+        // =====================================================================
+        window.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("gas-script-box").value = GOOGLE_APPS_SCRIPT_TEMPLATE;
+            renderCompanyBranding();
+            checkAdminAuthOnBoot();
+            const savedUrl = getGasUrl();
+            if (savedUrl) {
+                document.getElementById("gas-url-input").value = savedUrl;
+            }
+            renderAll();
+        });
+    </script>
+
+    <!-- ===================================================================== -->
+    <!-- REAL-TIME CLOUD DATABASE SYNC (FIREBASE FIRESTORE)                    -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let stateDocRef = null;
+        let unsubscribeSnapshot = null;
+
+        async function initCloudSync() {
+            if (!firebaseConfig) {
+                window.updateSyncStatusUI("local", "Mode pratinjau lokal (config cloud tidak tersedia).");
+                return;
+            }
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // RULE 3: Authenticate FIRST before any Firestore operations
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+
+                if (!currentUser) return;
+
+                // RULE 1: Strict public data path for shared company ERP
+                stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'guna_energy_erp', 'main_state');
+
+                if (unsubscribeSnapshot) unsubscribeSnapshot();
+                unsubscribeSnapshot = onSnapshot(
+                    stateDocRef,
+                    (snapshot) => {
+                        if (snapshot.exists()) {
+                            const remote = snapshot.data();
+                            if (remote && remote.payloadJson) {
+                                try {
+                                    const parsed = JSON.parse(remote.payloadJson);
+                                    if (parsed && Array.isArray(parsed.inventory) && Array.isArray(parsed.employees)) {
+                                        window.appData = parsed;
+                                        window.renderAll();
+                                        const timeNow = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                                        window.updateSyncStatusUI("connected", `Cloud Real-Time Aktif (${timeNow})`);
+                                    }
+                                } catch (parseErr) {
+                                    console.error("Cloud parse error:", parseErr);
+                                }
+                            }
+                        } else {
+                            // Initialize cloud document with default data on first run
+                            window.pushToCloud(false);
+                        }
+                    },
+                    (error) => {
+                        console.error("Cloud listener error:", error);
+                        window.updateSyncStatusUI("error", "Gagal mendengarkan pembaruan cloud.");
+                    }
+                );
+            } catch (err) {
+                console.error("Cloud init error:", err);
+                window.updateSyncStatusUI("error", "Gagal menghubungkan ke database cloud.");
+            }
+        }
+
+        window.pushToCloud = async function(manualFeedback = false) {
+            if (!currentUser || !stateDocRef) {
+                if (manualFeedback) window.showToast("Koneksi cloud sedang disiapkan...", "warning");
+                return;
+            }
+            window.updateSyncStatusUI("syncing");
+            try {
+                await setDoc(stateDocRef, {
+                    payloadJson: JSON.stringify(window.appData),
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: currentUser.uid
+                });
+                const timeNow = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                window.updateSyncStatusUI("connected", `Tersimpan ke Cloud (${timeNow})`);
+                if (manualFeedback) window.showToast("Seluruh data berhasil disinkronkan ke Cloud!");
+            } catch (err) {
+                console.error("Cloud push error:", err);
+                window.updateSyncStatusUI("error", "Gagal menyimpan data ke cloud.");
+                if (manualFeedback) window.showToast("Gagal menyimpan ke cloud.", "error");
+            }
+        };
+
+        window.addEventListener("DOMContentLoaded", () => {
+            initCloudSync();
+        });
+    </script>
+</body>
+</html>
