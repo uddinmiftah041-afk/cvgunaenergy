@@ -2401,5 +2401,71 @@ function writeSheetRows(ss, sheetName, keys, labels, items) {
             initCloudSync();
         });
     </script>
-</body>
+</body>,<script>
+window.addEventListener("load", function () {
+  try { if (typeof unsubscribeSnapshot === "function") unsubscribeSnapshot(); } catch (e) {}
+  const SUPABASE_URL = "https://rqlwwbquvaucemjeppgw.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_GLf-o3ReWkESkJte_ncK7w__4QN6fYa";
+  let lastUpdatedAt = "";
+
+  window.getGasUrl = function () { return SUPABASE_URL; };
+  window.initCloudSync = function () {};
+
+  window.pushToSpreadsheet = async function (manualFeedback = false) {
+    updateSyncStatusUI("syncing");
+    try {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/app_state?id=eq.1", {
+        method: "PATCH",
+        headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=representation" },
+        body: JSON.stringify({ data: appData, updated_at: new Date().toISOString() })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const rows = await res.json();
+      if (rows[0]) lastUpdatedAt = rows[0].updated_at;
+      updateSyncStatusUI("connected", "Tersambung ke Supabase");
+      if (manualFeedback) showToast("Data berhasil dikirim ke Supabase!");
+    } catch (err) {
+      console.error(err);
+      updateSyncStatusUI("error", "Gagal mengirim data ke Supabase.");
+      if (manualFeedback) showToast("Gagal terhubung ke Supabase.", "error");
+    }
+  };
+  window.pushToCloud = window.pushToSpreadsheet;
+
+  window.pullFromSpreadsheet = async function (manualFeedback = false) {
+    try {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/app_state?id=eq.1&select=data,updated_at", {
+        headers: { "apikey": SUPABASE_KEY }
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const rows = await res.json();
+      const row = rows[0];
+      if (!row || !row.data || !Array.isArray(row.data.inventory)) {
+        await window.pushToSpreadsheet(false);
+        return;
+      }
+      if (row.updated_at !== lastUpdatedAt) {
+        lastUpdatedAt = row.updated_at;
+        appData = row.data;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        renderAll();
+      }
+      updateSyncStatusUI("connected", "Tersambung ke Supabase");
+      if (manualFeedback) showToast("Data terbaru berhasil ditarik dari Supabase!");
+    } catch (err) {
+      console.error(err);
+      updateSyncStatusUI("error", "Gagal menarik data dari Supabase.");
+      if (manualFeedback) showToast("Gagal menarik data dari Supabase.", "error");
+    }
+  };
+
+  window.startRealtimePolling = function () {
+    if (pollingIntervalId) clearInterval(pollingIntervalId);
+    pollingIntervalId = setInterval(() => window.pullFromSpreadsheet(false), 10000);
+  };
+
+  window.pullFromSpreadsheet(false);
+  window.startRealtimePolling();
+});
+</script>
 </html>
